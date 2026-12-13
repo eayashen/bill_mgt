@@ -207,7 +207,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           required
           value={item.date}
           onChange={(e) => updateItem(idx, { date: e.target.value })}
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs tabular-nums"
+          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs tabular-nums"
         />
       ),
     },
@@ -224,7 +224,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           placeholder="Origin"
           value={item.from_location}
           onChange={(e) => updateItem(idx, { from_location: e.target.value })}
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs"
+          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
         />
       ),
     },
@@ -241,7 +241,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           placeholder="Destination"
           value={item.to_location}
           onChange={(e) => updateItem(idx, { to_location: e.target.value })}
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs"
+          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
         />
       ),
     },
@@ -255,7 +255,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           aria-label={`Row ${idx + 1} purpose`}
           value={item.purpose}
           onChange={(e) => updateItem(idx, { purpose: e.target.value })}
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs"
+          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
         >
           {!item.purpose && <option value="">Select purpose</option>}
           {item.purpose && !PURPOSE_OF_VISIT_OPTIONS.includes(item.purpose) && (
@@ -281,7 +281,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           onChange={(e) =>
             updateItem(idx, { transport_mode: e.target.value as TransportMode })
           }
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs"
+          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
         >
           {TRANSPORT_MODES.map((m) => (
             <option key={m} value={m}>
@@ -307,7 +307,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           onChange={(e) =>
             updateItem(idx, { amount: parseFloat(e.target.value) || 0 })
           }
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs text-right tabular-nums"
+          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs text-right tabular-nums"
         />
       ),
     },
@@ -618,7 +618,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   required
                   value={billNo}
                   onChange={(e) => setBillNo(e.target.value)}
-                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm tabular-nums focus:border-[#2563EB] focus:outline-none"
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm tabular-nums focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
               <div>
@@ -631,7 +631,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   required
                   value={submissionDate}
                   onChange={(e) => setSubmissionDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm tabular-nums focus:border-[#2563EB] focus:outline-none"
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm tabular-nums focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
               <div>
@@ -645,7 +645,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   value={travelMonth}
                   onChange={(e) => setTravelMonth(e.target.value)}
                   placeholder="e.g. December 2026"
-                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
             </div>

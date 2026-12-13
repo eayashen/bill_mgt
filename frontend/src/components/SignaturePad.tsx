@@ -202,7 +202,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
             type="file"
             accept="image/png,image/jpeg"
             onChange={handleFileUpload}
-            className="block w-full text-xs text-[#475569] file:mr-3 file:rounded-md file:border file:border-[#CBD5E1] file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#0F172A] hover:file:bg-slate-50"
+            className="block w-full text-base md:text-xs text-[#475569] file:mr-3 file:rounded-md file:border file:border-[#CBD5E1] file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#0F172A] hover:file:bg-slate-50"
           />
           {uploadError && <p className="mt-2 text-xs text-red-600">{uploadError}</p>}
         </div>

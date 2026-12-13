@@ -43,7 +43,7 @@ const PasswordInput: React.FC<PasswordInputProps> = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 pr-10 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
+          className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 pr-10 text-base md:text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
         />
         <button
           type="button"
@@ -213,7 +213,7 @@ export const ProfileTab: React.FC = () => {
                 required
                 value={employeeName}
                 onChange={(e) => setEmployeeName(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
@@ -228,7 +228,7 @@ export const ProfileTab: React.FC = () => {
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
                 placeholder="N00000"
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
@@ -243,7 +243,7 @@ export const ProfileTab: React.FC = () => {
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
                 placeholder="Designation"
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
@@ -258,7 +258,7 @@ export const ProfileTab: React.FC = () => {
                 value={budgetCode}
                 onChange={(e) => setBudgetCode(e.target.value)}
                 placeholder="B02011008173"
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
@@ -273,7 +273,7 @@ export const ProfileTab: React.FC = () => {
                 value={accountNo}
                 onChange={(e) => setAccountNo(e.target.value)}
                 placeholder="Bank account number"
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
@@ -288,7 +288,7 @@ export const ProfileTab: React.FC = () => {
                 value={bankNameBranch}
                 onChange={(e) => setBankNameBranch(e.target.value)}
                 placeholder="Standard Chartered Bank, Gulshan Branch"
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>

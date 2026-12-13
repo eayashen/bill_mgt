@@ -85,7 +85,7 @@ export const RejectModal: React.FC<RejectModalProps> = ({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Comment on the issue..."
-            className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+            className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-base md:text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
           />
           {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         </div>

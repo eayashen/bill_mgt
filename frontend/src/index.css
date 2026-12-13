@@ -28,6 +28,15 @@ textarea:user-invalid {
   border-color: #dc2626;
 }
 
+/* Prevent mobile browsers (e.g. iOS Safari) from auto-zooming on input focus */
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 /* Modal dialog scroll containment per Modern Web Guidance */
 dialog:modal {
   overscroll-behavior: contain;

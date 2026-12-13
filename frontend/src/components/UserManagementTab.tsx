@@ -216,7 +216,7 @@ export const UserManagementTab: React.FC = () => {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Full Name"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
@@ -233,7 +233,7 @@ export const UserManagementTab: React.FC = () => {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="username"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
@@ -247,7 +247,7 @@ export const UserManagementTab: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="email address"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
@@ -263,7 +263,7 @@ export const UserManagementTab: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Min 6 characters"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>
@@ -277,7 +277,7 @@ export const UserManagementTab: React.FC = () => {
                 id="role-preset"
                 value={roleType}
                 onChange={(e) => handlePresetChange(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-base md:text-sm"
               >
                 {ROLE_PRESETS.map((p) => (
                   <option key={p.label} value={p.label}>
@@ -473,7 +473,7 @@ export const UserManagementTab: React.FC = () => {
                   setEditSuperAdmin(preset.isAdmin);
                 }
               }}
-              className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-base md:text-sm"
             >
               {ROLE_PRESETS.map((p) => (
                 <option key={p.label} value={p.label}>
@@ -564,7 +564,7 @@ export const UserManagementTab: React.FC = () => {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Minimum 6 characters"
-              className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
