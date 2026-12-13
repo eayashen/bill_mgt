@@ -1,21 +1,34 @@
+import logging
 from datetime import datetime, timezone
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from app.config import settings
 from app.services.auth_service import hash_password
+
+logger = logging.getLogger(__name__)
 
 
 async def ensure_super_admin(db: AsyncIOMotorDatabase) -> None:
-    """Create the initial Super Admin account if the users collection is completely empty."""
+    """Create an initial Super Admin account from env settings if the users collection is empty."""
     if await db.users.count_documents({}) > 0:
+        return
+
+    username = settings.BOOTSTRAP_ADMIN_USERNAME.strip().lower()
+    email = settings.BOOTSTRAP_ADMIN_EMAIL.strip().lower()
+    password = settings.BOOTSTRAP_ADMIN_PASSWORD
+    if not (username and email and password):
+        logger.info(
+            "Users collection is empty and BOOTSTRAP_ADMIN_* env vars are not set; skipping bootstrap user creation."
+        )
         return
 
     now = datetime.now(timezone.utc)
     await db.users.insert_one(
         {
             "full_name": "System Super Admin",
-            "username": "superadmin",
-            "email": "superadmin@icddrb.org",
-            "password_hash": hash_password("Admin@123"),
+            "username": username,
+            "email": email,
+            "password_hash": hash_password(password),
             "role_type": "Super Admin",
             "is_super_admin": True,
             "allowed_modes": [],

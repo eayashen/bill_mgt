@@ -1,5 +1,7 @@
 from pathlib import Path
+import secrets
 from typing import List
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -16,9 +18,14 @@ class Settings(BaseSettings):
     MONGODB_DB_NAME: str = "conveyance_bill_db"
     USE_MOCK_DB: bool = False
 
-    JWT_SECRET_KEY: str = "dev-conveyance-bill-secret-key-2026-change-in-prod"
+    JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 720
+
+    # Optional one-time bootstrap Super Admin (set via .env on a fresh empty database)
+    BOOTSTRAP_ADMIN_USERNAME: str = ""
+    BOOTSTRAP_ADMIN_EMAIL: str = ""
+    BOOTSTRAP_ADMIN_PASSWORD: str = ""
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 

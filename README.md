@@ -75,7 +75,7 @@ Open `http://localhost:5173` in your browser.
 
 ## Initial Super Admin Setup
 
-On first startup with an empty `users` collection, the backend creates a bootstrap Super Admin account (`superadmin` / `superadmin@icddrb.org`). Change the default password after signing in via **Profile -> Change Password**, then create employee accounts in **User Management**.
+If starting with a completely empty `users` collection, set `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` in your environment variables / `backend/.env` for the first startup, then remove them once the Super Admin account is created.
 
 ---
 
