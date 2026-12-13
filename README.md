@@ -59,7 +59,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # adjust MONGODB_URI if needed
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 9000
 ```
 API docs are available at `http://localhost:8000/docs`.
 

@@ -17,7 +17,7 @@ async def connect_to_mongo() -> AsyncIOMotorDatabase:
     global _client, _db
 
     if settings.USE_MOCK_DB:
-        from mongomock_motor import AsyncMongoMockClient
+        from mongomock_motor import AsyncMongoMockClient  # type: ignore[import]
 
         logger.warning("USE_MOCK_DB=true: using in-memory mongomock-motor client.")
         _client = AsyncMongoMockClient()  # type: ignore[assignment]
