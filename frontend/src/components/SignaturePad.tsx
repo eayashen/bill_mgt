@@ -195,7 +195,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
             htmlFor="sig-file-upload"
             className="block text-xs font-medium text-[#0F172A] mb-2"
           >
-            Select Signature Image (PNG or JPG, transparent background recommended)
+            Select Signature Image (300×80 px PNG or JPG, transparent background recommended)
           </label>
           <input
             id="sig-file-upload"
