@@ -257,7 +257,7 @@ export const ProfileTab: React.FC = () => {
                 type="text"
                 value={budgetCode}
                 onChange={(e) => setBudgetCode(e.target.value)}
-                placeholder="B02011008173"
+                placeholder="000000000000"
                 className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-base md:text-sm text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none"
               />
             </div>

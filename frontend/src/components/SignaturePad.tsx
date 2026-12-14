@@ -10,7 +10,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
-  const [tab, setTab] = useState<'draw' | 'upload'>('draw');
+  const [tab, setTab] = useState<'upload' | 'draw'>('upload');
   const [uploadError, setUploadError] = useState('');
 
   // Initialize crisp canvas with white/transparent backing
@@ -146,21 +146,21 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
         <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
           <button
             type="button"
-            onClick={() => setTab('draw')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${tab === 'draw' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-[#475569]'
-              }`}
-          >
-            <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Draw Signature</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setTab('upload')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${tab === 'upload' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-[#475569]'
               }`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Upload PNG / JPG</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('draw')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${tab === 'draw' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-[#475569]'
+              }`}
+          >
+            <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Draw Signature</span>
           </button>
         </div>
 
