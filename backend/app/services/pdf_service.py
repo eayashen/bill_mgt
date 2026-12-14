@@ -197,6 +197,7 @@ def _draw_wrapped_cell(
     y_bot: float,
     y_top: float,
     font_size: float = 7.2,
+    alignment: int = 0,
 ) -> None:
     """Render wrapped text inside a cell box vertically centered, clipping cleanly if excessively long."""
     clean = (text or "").strip()
@@ -212,6 +213,7 @@ def _draw_wrapped_cell(
         fontSize=font_size,
         leading=font_size + 1.3,
         textColor=SLATE_900,
+        alignment=alignment,
     )
 
     p = Paragraph(escape(clean), style)
@@ -326,13 +328,13 @@ def _render_overlay_page(
         _draw_wrapped_cell(c, item.get("purpose", ""), COLS["purpose"][0], COLS["purpose"][1], y_bot, y_top, 7.2)
 
         # Transport Type
-        c.setFont("Helvetica", 7.3)
-        c.setFillColor(SLATE_900)
-        c.drawCentredString(
-            (COLS["mode"][0] + COLS["mode"][1]) / 2.0,
-            y_mid,
-            _fit_text(item.get("transport_mode", ""), "Helvetica", 7.3, 68.0),
-        )
+        mode_text = (item.get("transport_mode", "") or "").strip()
+        if stringWidth(mode_text, "Helvetica", 7.3) <= 68.0:
+            c.setFont("Helvetica", 7.3)
+            c.setFillColor(SLATE_900)
+            c.drawCentredString((COLS["mode"][0] + COLS["mode"][1]) / 2.0, y_mid, mode_text)
+        else:
+            _draw_wrapped_cell(c, mode_text, COLS["mode"][0], COLS["mode"][1], y_bot, y_top, 6.8, alignment=1)
 
         # Amount
         amt = float(item.get("amount", 0.0))

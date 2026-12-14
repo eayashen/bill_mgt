@@ -25,6 +25,7 @@ const TRANSPORT_MODES: TransportMode[] = [
   'Car',
   'Uber',
   'Pathao',
+  'Elevated Expressway Toll',
 ];
 
 const PURPOSE_OF_VISIT_OPTIONS: readonly string[] = [

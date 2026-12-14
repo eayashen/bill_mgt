@@ -143,7 +143,7 @@ export const ConveyanceVoucherPreview: React.FC<ConveyanceVoucherPreviewProps> =
                     <td className="px-2 py-1.5 border-r border-[#334155] break-words">
                       {item.purpose || '-'}
                     </td>
-                    <td className="px-2 py-1.5 text-center border-r border-[#334155] whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-center border-r border-[#334155] break-words">
                       {item.transport_mode}
                     </td>
                     <td className="px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap">

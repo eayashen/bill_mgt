@@ -15,7 +15,8 @@ export type TransportMode =
   | 'Bus'
   | 'Car'
   | 'Uber'
-  | 'Pathao';
+  | 'Pathao'
+  | 'Elevated Expressway Toll';
 
 export interface User {
   id: string;

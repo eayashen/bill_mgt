@@ -2,7 +2,16 @@ from datetime import datetime
 from typing import List, Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
-TransportMode = Literal["Auto", "Rickshaw", "CNG", "Bus", "Car", "Uber", "Pathao"]
+TransportMode = Literal[
+    "Auto",
+    "Rickshaw",
+    "CNG",
+    "Bus",
+    "Car",
+    "Uber",
+    "Pathao",
+    "Elevated Expressway Toll",
+]
 BillStatus = Literal["Draft", "In Review", "Rejected", "Checked", "Pending Approval", "Approved"]
 
 
