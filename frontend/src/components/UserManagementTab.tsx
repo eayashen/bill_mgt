@@ -83,7 +83,7 @@ export const UserManagementTab: React.FC = () => {
       const created = await api.createUser({
         full_name: fullName.trim(),
         username: username.trim().toLowerCase(),
-        email: email.trim().toLowerCase(),
+        email: email.trim().toLowerCase() || undefined,
         password,
         role_type: roleType,
         allowed_modes: selectedModes,
@@ -238,15 +238,14 @@ export const UserManagementTab: React.FC = () => {
             </div>
             <div>
               <label htmlFor="new-email" className="block text-xs font-medium text-[#0F172A] mb-1">
-                Email <span className="text-red-600">*</span>
+                Email <span className="text-[#64748B] font-normal">(optional)</span>
               </label>
               <input
                 id="new-email"
                 type="email"
-                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="email address"
+                placeholder="email address (optional)"
                 className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
               />
             </div>
@@ -358,7 +357,7 @@ export const UserManagementTab: React.FC = () => {
                       <div className="font-semibold text-[#0F172A]">{u.full_name}</div>
                       <div className="text-xs text-[#64748B] font-mono">@{u.username}</div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#475569]">{u.email}</td>
+                    <td className="px-4 py-3 text-xs text-[#475569]">{u.email || '-'}</td>
                     <td className="px-4 py-3">
                       <div className="text-xs font-semibold text-[#0F172A] mb-1">
                         {u.role_type}

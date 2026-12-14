@@ -93,7 +93,7 @@ export const api = {
   createUser: (payload: {
     full_name: string;
     username: string;
-    email: string;
+    email?: string;
     password: string;
     role_type: string;
     allowed_modes: AllowedMode[];

@@ -38,10 +38,15 @@ async def connect_to_mongo() -> AsyncIOMotorDatabase:
 
 async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create MongoDB collection indexes for users and bills."""
+    existing_user_indexes = await db.users.index_information()
+    uniq_email_info = existing_user_indexes.get("uniq_email")
+    if uniq_email_info and not uniq_email_info.get("sparse"):
+        await db.users.drop_index("uniq_email")
+
     await db.users.create_indexes(
         [
             IndexModel([("username", ASCENDING)], unique=True, name="uniq_username"),
-            IndexModel([("email", ASCENDING)], unique=True, name="uniq_email"),
+            IndexModel([("email", ASCENDING)], unique=True, sparse=True, name="uniq_email"),
             IndexModel([("is_active", ASCENDING)], name="idx_user_active"),
             IndexModel([("allowed_modes", ASCENDING)], name="idx_user_allowed_modes"),
         ]

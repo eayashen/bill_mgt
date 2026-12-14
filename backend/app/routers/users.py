@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import Any, Dict, List
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -40,7 +40,6 @@ async def create_user(
     doc = {
         "full_name": payload.full_name.strip(),
         "username": payload.username,
-        "email": payload.email,
         "password_hash": hash_password(payload.password),
         "role_type": payload.role_type,
         "is_super_admin": payload.is_super_admin,
@@ -56,6 +55,8 @@ async def create_user(
         "created_at": now,
         "updated_at": now,
     }
+    if payload.email:
+        doc["email"] = payload.email
     try:
         res = await db.users.insert_one(doc)
     except DuplicateKeyError as exc:
@@ -88,11 +89,15 @@ async def update_user(
             detail="You cannot deactivate your own Super Admin account.",
         )
 
-    updates = {"updated_at": datetime.now(timezone.utc)}
+    updates: Dict[str, Any] = {"updated_at": datetime.now(timezone.utc)}
+    unsets: Dict[str, str] = {}
     if payload.full_name is not None:
         updates["full_name"] = payload.full_name.strip()
-    if payload.email is not None:
-        updates["email"] = payload.email
+    if "email" in payload.model_fields_set:
+        if payload.email:
+            updates["email"] = payload.email
+        else:
+            unsets["email"] = ""
     if payload.role_type is not None:
         updates["role_type"] = payload.role_type
     if payload.is_super_admin is not None:
@@ -109,8 +114,12 @@ async def update_user(
             )
         updates["allowed_modes"] = ordered_modes
 
+    update_op: Dict[str, Any] = {"$set": updates}
+    if unsets:
+        update_op["$unset"] = unsets
+
     try:
-        await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": updates})
+        await db.users.update_one({"_id": ObjectId(user_id)}, update_op)
     except DuplicateKeyError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

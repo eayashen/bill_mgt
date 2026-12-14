@@ -34,7 +34,7 @@ class ProfileUpdate(BaseModel):
 class UserCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     username: str = Field(..., min_length=3, max_length=60, pattern=r"^[a-zA-Z0-9_.-]+$")
-    email: EmailStr
+    email: Optional[EmailStr] = None
     password: str = Field(..., min_length=6, max_length=128)
     role_type: RoleType = "Received User"
     allowed_modes: List[AllowedMode] = Field(default_factory=lambda: ["Received"])
@@ -46,10 +46,17 @@ class UserCreate(BaseModel):
     def normalize_username(cls, v: str) -> str:
         return v.strip().lower()
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def empty_email_to_none(cls, v: object) -> object:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, v: EmailStr) -> str:
-        return str(v).strip().lower()
+    def normalize_email(cls, v: Optional[EmailStr]) -> Optional[str]:
+        return str(v).strip().lower() if v is not None else None
 
 
 class UserUpdate(BaseModel):
@@ -59,6 +66,13 @@ class UserUpdate(BaseModel):
     allowed_modes: Optional[List[AllowedMode]] = None
     is_super_admin: Optional[bool] = None
     is_active: Optional[bool] = None
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def empty_email_to_none(cls, v: object) -> object:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
     @field_validator("email")
     @classmethod
