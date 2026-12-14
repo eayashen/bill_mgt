@@ -1,7 +1,11 @@
 import type { AllowedMode, Bill, BillItem, TemplateSchema, User } from '../types';
 
 const TOKEN_KEY = 'cbms_auth_token';
-const API_BASE_URL = import.meta.env.VITE_API_URL;
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -25,7 +29,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
@@ -187,7 +191,7 @@ export const api = {
 
   downloadBillPdf: async (billId: string, billNo: string) => {
     const token = getStoredToken();
-    const res = await fetch(`/api/bills/${billId}/pdf?disposition=attachment`, {
+    const res = await fetch(apiUrl(`/api/bills/${billId}/pdf?disposition=attachment`), {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {

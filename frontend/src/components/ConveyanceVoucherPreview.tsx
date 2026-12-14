@@ -1,4 +1,5 @@
 import React from 'react';
+import { apiUrl } from '../lib/api';
 import type { Bill } from '../types';
 
 interface ConveyanceVoucherPreviewProps {
@@ -31,7 +32,7 @@ export const ConveyanceVoucherPreview: React.FC<ConveyanceVoucherPreviewProps> =
           {/* 1. Header with official logo extracted from conveyance.pdf + top-right Voucher status */}
           <div className="relative flex flex-col items-center pb-3">
             <img
-              src="/api/templates/conveyance/logo"
+              src={apiUrl('/api/templates/conveyance/logo')}
               alt="Organization logo from conveyance.pdf"
               className="h-9 w-auto object-contain mb-1"
             />

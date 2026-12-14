@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, apiUrl } from '../lib/api';
 import type { TemplateSchema } from '../types';
 
 interface TemplatePreviewModalProps {
@@ -44,7 +44,7 @@ export const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ open
         </div>
         <div className="flex items-center gap-2">
           <a
-            href="/api/templates/conveyance/preview"
+            href={apiUrl('/api/templates/conveyance/preview')}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#0F172A]"
