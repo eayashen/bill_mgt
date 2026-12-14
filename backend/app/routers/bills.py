@@ -13,6 +13,8 @@ from app.models.bill import (
     BillCreate,
     BillResponse,
     BillUpdate,
+    BudgetCodeUpdateRequest,
+    CheckConfirmRequest,
     RejectRequest,
 )
 from app.services.auth_service import assert_user_has_mode, get_current_user
@@ -50,20 +52,31 @@ def _normalize_items(items: List[Any]) -> List[Dict[str, Any]]:
             d["id"] = f"item-{uuid.uuid4().hex[:8]}"
         d["from_location"] = d["from_location"].strip()
         d["to_location"] = d["to_location"].strip()
+        d["transport_mode"] = (d.get("transport_mode") or "Auto").strip()
         d["purpose"] = (d.get("purpose") or "").strip()
         d["amount"] = round(float(d["amount"]), 2)
         normalized.append(d)
     return normalized
 
 
+def _resolve_budget_code(doc: Dict[str, Any]) -> str:
+    if "budget_code" in doc and doc.get("budget_code") is not None:
+        return str(doc.get("budget_code", "")).strip()
+    return str((doc.get("claimant_snapshot") or {}).get("budget_code", "")).strip()
+
+
 def _serialize_bill(doc: Dict[str, Any]) -> Dict[str, Any]:
+    snap = dict(doc.get("claimant_snapshot", {}) or {})
+    budget_code = _resolve_budget_code(doc)
+    snap["budget_code"] = budget_code
     return {
         "id": str(doc["_id"]),
         "bill_no": doc["bill_no"],
         "submission_date": doc["submission_date"],
         "travel_month": doc["travel_month"],
+        "budget_code": budget_code,
         "claimant_id": doc["claimant_id"],
-        "claimant_snapshot": doc.get("claimant_snapshot", {}),
+        "claimant_snapshot": snap,
         "items": doc.get("items", []),
         "total_amount": round(float(doc.get("total_amount", 0.0)), 2),
         "amount_in_words": doc.get("amount_in_words", ""),
@@ -183,11 +196,18 @@ async def create_bill(
     words = amount_to_words(total, settings.CURRENCY_NAME, settings.CURRENCY_SUBUNIT)
     user_id = str(current_user["_id"])
     snap = _snapshot_from_user(current_user)
+    budget_code = (
+        payload.budget_code.strip()
+        if payload.budget_code is not None
+        else snap.get("budget_code", "")
+    )
+    snap["budget_code"] = budget_code
 
     doc = {
         "bill_no": bill_no,
         "submission_date": payload.submission_date.strip(),
         "travel_month": payload.travel_month.strip(),
+        "budget_code": budget_code,
         "claimant_id": user_id,
         "claimant_snapshot": snap,
         "items": items,
@@ -264,6 +284,12 @@ async def update_bill(
     total = round(sum(i["amount"] for i in items), 2)
     words = amount_to_words(total, settings.CURRENCY_NAME, settings.CURRENCY_SUBUNIT)
     snap = _snapshot_from_user(current_user)
+    budget_code = (
+        payload.budget_code.strip()
+        if payload.budget_code is not None
+        else _resolve_budget_code(doc)
+    )
+    snap["budget_code"] = budget_code
 
     history_event = {
         "action": "UPDATED_BILL",
@@ -284,6 +310,7 @@ async def update_bill(
                     "bill_no": payload.bill_no.strip(),
                     "submission_date": payload.submission_date.strip(),
                     "travel_month": payload.travel_month.strip(),
+                    "budget_code": budget_code,
                     "claimant_snapshot": snap,
                     "items": items,
                     "total_amount": total,
@@ -347,6 +374,10 @@ async def submit_bill(
             detail="Please complete your Employee Name in the Profile tab before submitting.",
         )
 
+    existing_budget_code = _resolve_budget_code(doc)
+    if existing_budget_code or "budget_code" in doc:
+        snap["budget_code"] = existing_budget_code
+
     now = datetime.now(timezone.utc)
     prev_status = doc["status"]
     event = {
@@ -364,6 +395,7 @@ async def submit_bill(
         {"_id": doc["_id"]},
         {
             "$set": {
+                "budget_code": snap["budget_code"],
                 "claimant_snapshot": snap,
                 "status": "In Review",
                 "rejection": None,
@@ -379,9 +411,62 @@ async def submit_bill(
     return _serialize_bill(updated)
 
 
+@router.patch("/{bill_id}/budget-code", response_model=BillResponse)
+async def update_bill_budget_code(
+    bill_id: str,
+    payload: BudgetCodeUpdateRequest,
+    current_user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    doc = await _get_bill_or_404(db, bill_id)
+    current_status = doc["status"]
+
+    if current_status in ("In Review", "Checked"):
+        assert_user_has_mode(current_user, "Checked")
+        actor_mode = "Checked"
+    elif current_status in ("Pending Approval", "Approved"):
+        assert_user_has_mode(current_user, "Approved")
+        actor_mode = "Approved"
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Budget Code can only be updated during Checked/Approved review (current status: '{current_status}').",
+        )
+
+    new_code = payload.budget_code.strip()
+    old_code = _resolve_budget_code(doc)
+    now = datetime.now(timezone.utc)
+    actor_name = current_user.get("employee_name") or current_user.get("full_name", "")
+    event = {
+        "action": "UPDATED_BUDGET_CODE",
+        "actor_id": str(current_user["_id"]),
+        "actor_name": actor_name,
+        "mode": actor_mode,
+        "status_from": current_status,
+        "status_to": current_status,
+        "comment": f"Updated Budget Code from '{old_code or '-'}' to '{new_code or '-'}'",
+        "timestamp": now,
+    }
+
+    await db.bills.update_one(
+        {"_id": doc["_id"]},
+        {
+            "$set": {
+                "budget_code": new_code,
+                "claimant_snapshot.budget_code": new_code,
+                "updated_at": now,
+            },
+            "$push": {"history": event},
+        },
+    )
+    updated = await db.bills.find_one({"_id": doc["_id"]})
+    return _serialize_bill(updated)
+
+
 @router.post("/{bill_id}/check-confirm", response_model=BillResponse)
 async def check_confirm_bill(
     bill_id: str,
+    payload: Optional[CheckConfirmRequest] = None,
     current_user=Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
@@ -417,14 +502,20 @@ async def check_confirm_bill(
         "timestamp": now,
     }
 
+    set_fields: Dict[str, Any] = {
+        "status": "Checked",
+        "checked_record": checked_record,
+        "updated_at": now,
+    }
+    if payload and payload.budget_code is not None:
+        new_code = payload.budget_code.strip()
+        set_fields["budget_code"] = new_code
+        set_fields["claimant_snapshot.budget_code"] = new_code
+
     await db.bills.update_one(
         {"_id": doc["_id"]},
         {
-            "$set": {
-                "status": "Checked",
-                "checked_record": checked_record,
-                "updated_at": now,
-            },
+            "$set": set_fields,
             "$push": {"history": event},
         },
     )
@@ -515,14 +606,20 @@ async def approve_bill(
         "timestamp": now,
     }
 
+    set_fields: Dict[str, Any] = {
+        "status": "Approved",
+        "approved_record": approved_record,
+        "updated_at": now,
+    }
+    if payload and payload.budget_code is not None:
+        new_code = payload.budget_code.strip()
+        set_fields["budget_code"] = new_code
+        set_fields["claimant_snapshot.budget_code"] = new_code
+
     await db.bills.update_one(
         {"_id": doc["_id"]},
         {
-            "$set": {
-                "status": "Approved",
-                "approved_record": approved_record,
-                "updated_at": now,
-            },
+            "$set": set_fields,
             "$push": {"history": event},
         },
     )

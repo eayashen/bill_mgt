@@ -61,7 +61,9 @@ export const ConveyanceVoucherPreview: React.FC<ConveyanceVoucherPreviewProps> =
             </div>
             <div>
               <span className="font-bold">Budget Code:- </span>
-              <span className="font-medium tabular-nums">{snap.budget_code || '-'}</span>
+              <span className="font-medium tabular-nums">
+                {(bill.budget_code ?? snap.budget_code) || '-'}
+              </span>
             </div>
             <div>
               <span className="font-bold">Bank Name &amp; Branch: </span>

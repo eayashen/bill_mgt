@@ -10,7 +10,6 @@ TransportMode = Literal[
     "Car",
     "Uber",
     "Pathao",
-    "Elevated Expressway Toll",
 ]
 BillStatus = Literal["Draft", "In Review", "Rejected", "Checked", "Pending Approval", "Approved"]
 
@@ -20,9 +19,17 @@ class BillItemInput(BaseModel):
     date: str = Field(..., min_length=4, max_length=32)
     from_location: str = Field(..., min_length=1, max_length=120)
     to_location: str = Field(..., min_length=1, max_length=120)
-    transport_mode: TransportMode = "Auto"
+    transport_mode: str = Field(default="Auto", min_length=1, max_length=80)
     purpose: str = Field(default="Field Visit (Implementation)", max_length=240)
     amount: float = Field(..., gt=0, le=10_000_000)
+
+    @field_validator("transport_mode")
+    @classmethod
+    def clean_transport_mode(cls, v: str) -> str:
+        cleaned = (v or "").strip()
+        if not cleaned:
+            raise ValueError("Transport Type is required.")
+        return cleaned
 
     @field_validator("amount")
     @classmethod
@@ -34,6 +41,7 @@ class BillCreate(BaseModel):
     bill_no: Optional[str] = Field(default=None, max_length=60)
     submission_date: str = Field(..., min_length=4, max_length=32)
     travel_month: str = Field(..., min_length=2, max_length=40)
+    budget_code: Optional[str] = Field(default=None, max_length=60)
     items: List[BillItemInput] = Field(..., min_length=1)
     notes: str = Field(default="", max_length=500)
 
@@ -42,8 +50,13 @@ class BillUpdate(BaseModel):
     bill_no: str = Field(..., min_length=2, max_length=60)
     submission_date: str = Field(..., min_length=4, max_length=32)
     travel_month: str = Field(..., min_length=2, max_length=40)
+    budget_code: Optional[str] = Field(default=None, max_length=60)
     items: List[BillItemInput] = Field(..., min_length=1)
     notes: str = Field(default="", max_length=500)
+
+
+class BudgetCodeUpdateRequest(BaseModel):
+    budget_code: str = Field(..., max_length=60)
 
 
 class RejectRequest(BaseModel):
@@ -58,8 +71,13 @@ class RejectRequest(BaseModel):
         return cleaned
 
 
+class CheckConfirmRequest(BaseModel):
+    budget_code: Optional[str] = Field(default=None, max_length=60)
+
+
 class ApproveRequest(BaseModel):
     remarks: str = Field(default="", max_length=500)
+    budget_code: Optional[str] = Field(default=None, max_length=60)
 
 
 class ClaimantSnapshot(BaseModel):
@@ -117,6 +135,7 @@ class BillResponse(BaseModel):
     bill_no: str
     submission_date: str
     travel_month: str
+    budget_code: str = ""
     claimant_id: str
     claimant_snapshot: ClaimantSnapshot
     items: List[BillItemResponse]

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Bill } from '../types';
+import { BudgetCodeEditor } from './BudgetCodeEditor';
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
 import { RejectModal } from './RejectModal';
 import { StatusPill } from './StatusPill';
@@ -22,6 +23,7 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
   const [filter, setFilter] = useState<'queue' | 'all'>('queue');
   const [loading, setLoading] = useState(true);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const [budgetCodeDraft, setBudgetCodeDraft] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,9 +45,15 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
     setError('');
     setToast('');
     setSelectedBill(bill);
+    setBudgetCodeDraft(bill.budget_code ?? bill.claimant_snapshot?.budget_code ?? '');
     try {
       const full = await api.getBill(bill.id);
       setSelectedBill((curr) => (curr?.id === bill.id ? full : curr));
+      setBudgetCodeDraft((curr) =>
+        curr === (bill.budget_code ?? bill.claimant_snapshot?.budget_code ?? '')
+          ? (full.budget_code ?? full.claimant_snapshot?.budget_code ?? '')
+          : curr
+      );
     } catch {
       // keep summary view if detail fetch fails
     }
@@ -55,14 +63,26 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
     loadQueue();
   }, [loadQueue]);
 
+  const handleBudgetCodeSaved = (updated: Bill) => {
+    setSelectedBill(updated);
+    setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
+    setBills((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+  };
+
   const handleCheckConfirm = async () => {
     if (!selectedBill) return;
     setBusy(true);
     setError('');
     setToast('');
     try {
-      const updated = await api.checkConfirmBill(selectedBill.id);
+      const savedCode = (selectedBill.budget_code ?? selectedBill.claimant_snapshot?.budget_code ?? '').trim();
+      const nextCode = budgetCodeDraft.trim();
+      const updated = await api.checkConfirmBill(
+        selectedBill.id,
+        nextCode !== savedCode ? nextCode : undefined
+      );
       setSelectedBill(updated);
+      setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
       setToast(
         `Bill ${updated.bill_no} marked as Checked with your signature. You can now Forward to Next or Download PDF.`
       );
@@ -132,8 +152,7 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
             Verification Queue (Checked Mode)
           </h1>
           <p className="text-sm text-[#64748B]">
-            Verify incoming conveyance bills, attach your Checked signature, reject with comments, or
-            forward to Approval.
+            Verify conveyance bills, reject with comments, or forward to Approval.
           </p>
         </div>
 
@@ -178,22 +197,20 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
             <button
               type="button"
               onClick={() => setFilter('queue')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                filter === 'queue'
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${filter === 'queue'
                   ? 'bg-[#2563EB] text-white'
                   : 'bg-white border border-[#E2E8F0] text-[#475569]'
-              }`}
+                }`}
             >
               Active Queue (In Review &amp; Checked)
             </button>
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                filter === 'all'
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${filter === 'all'
                   ? 'bg-[#2563EB] text-white'
                   : 'bg-white border border-[#E2E8F0] text-[#475569]'
-              }`}
+                }`}
             >
               All Non-Draft Bills
             </button>
@@ -269,77 +286,90 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
       ) : (
         <div className="space-y-5">
           {/* Review Action Bar */}
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <StatusPill status={selectedBill.status} />
-              <span className="text-sm font-semibold text-[#0F172A] tabular-nums">
-                {selectedBill.bill_no}
-              </span>
-              <span className="text-xs text-[#64748B]">
-                Claimant: {selectedBill.claimant_snapshot.employee_name}
-              </span>
-            </div>
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <StatusPill status={selectedBill.status} />
+                <span className="text-sm font-semibold text-[#0F172A] tabular-nums">
+                  {selectedBill.bill_no}
+                </span>
+                <span className="text-xs text-[#64748B]">
+                  Claimant: {selectedBill.claimant_snapshot.employee_name}
+                </span>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {(selectedBill.status === 'In Review' || selectedBill.status === 'Checked') && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setRejectOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 px-3.5 py-2 text-xs font-semibold text-red-700 disabled:opacity-60 cursor-pointer"
-                >
-                  <XCircle className="w-4 h-4" aria-hidden="true" />
-                  <span>Reject</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {(selectedBill.status === 'In Review' || selectedBill.status === 'Checked') && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setRejectOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 px-3.5 py-2 text-xs font-semibold text-red-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" aria-hidden="true" />
+                    <span>Reject</span>
+                  </button>
+                )}
 
-              {selectedBill.status === 'In Review' && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleCheckConfirm}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Checked Confirm</span>
-                </button>
-              )}
+                {selectedBill.status === 'In Review' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleCheckConfirm}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Checked Confirm</span>
+                  </button>
+                )}
 
-              {selectedBill.status === 'Checked' && (
-                <>
+                {selectedBill.status === 'Checked' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleDownloadPdf}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB] bg-white hover:bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] disabled:opacity-60 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                      <span>Download PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleForwardToNext}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+                    >
+                      <ArrowRightCircle className="w-4 h-4" aria-hidden="true" />
+                      <span>Forward to Next</span>
+                    </button>
+                  </>
+                )}
+
+                {selectedBill.status !== 'Checked' && (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={handleDownloadPdf}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB] bg-white hover:bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0F172A] disabled:opacity-60 cursor-pointer"
                   >
                     <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Download PDF</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleForwardToNext}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
-                  >
-                    <ArrowRightCircle className="w-4 h-4" aria-hidden="true" />
-                    <span>Forward to Next</span>
-                  </button>
-                </>
-              )}
-
-              {selectedBill.status !== 'Checked' && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleDownloadPdf}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0F172A] disabled:opacity-60 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>Download PDF</span>
-                </button>
-              )}
+                )}
+              </div>
             </div>
+
+            <BudgetCodeEditor
+              bill={selectedBill}
+              value={budgetCodeDraft}
+              onChange={setBudgetCodeDraft}
+              canEdit={selectedBill.status === 'In Review' || selectedBill.status === 'Checked'}
+              disabled={busy}
+              onSaved={handleBudgetCodeSaved}
+              onError={setError}
+              onToast={setToast}
+            />
           </div>
 
           <ConveyanceVoucherPreview

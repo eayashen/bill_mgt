@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, BadgeCheck, Download, Eye, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Bill } from '../types';
+import { BudgetCodeEditor } from './BudgetCodeEditor';
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
 import { RejectModal } from './RejectModal';
 import { StatusPill } from './StatusPill';
@@ -15,6 +16,7 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
   const [filter, setFilter] = useState<'queue' | 'Approved' | 'all'>('queue');
   const [loading, setLoading] = useState(true);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const [budgetCodeDraft, setBudgetCodeDraft] = useState('');
   const [remarks, setRemarks] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,9 +39,15 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
     setError('');
     setToast('');
     setSelectedBill(bill);
+    setBudgetCodeDraft(bill.budget_code ?? bill.claimant_snapshot?.budget_code ?? '');
     try {
       const full = await api.getBill(bill.id);
       setSelectedBill((curr) => (curr?.id === bill.id ? full : curr));
+      setBudgetCodeDraft((curr) =>
+        curr === (bill.budget_code ?? bill.claimant_snapshot?.budget_code ?? '')
+          ? (full.budget_code ?? full.claimant_snapshot?.budget_code ?? '')
+          : curr
+      );
     } catch {
       // keep summary view if detail fetch fails
     }
@@ -49,14 +57,27 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
     loadQueue();
   }, [loadQueue]);
 
+  const handleBudgetCodeSaved = (updated: Bill) => {
+    setSelectedBill(updated);
+    setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
+    setBills((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+  };
+
   const handleApprove = async () => {
     if (!selectedBill) return;
     setBusy(true);
     setError('');
     setToast('');
     try {
-      const updated = await api.approveBill(selectedBill.id, remarks.trim());
+      const savedCode = (selectedBill.budget_code ?? selectedBill.claimant_snapshot?.budget_code ?? '').trim();
+      const nextCode = budgetCodeDraft.trim();
+      const updated = await api.approveBill(
+        selectedBill.id,
+        remarks.trim(),
+        nextCode !== savedCode ? nextCode : undefined
+      );
       setSelectedBill(updated);
+      setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
       setRemarks('');
       setToast(
         `Approved ${updated.bill_no}! Final PDF now includes Received, Checked, and Approved signatures.`
@@ -299,6 +320,17 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
                 )}
               </div>
             </div>
+
+            <BudgetCodeEditor
+              bill={selectedBill}
+              value={budgetCodeDraft}
+              onChange={setBudgetCodeDraft}
+              canEdit={selectedBill.status === 'Pending Approval' || selectedBill.status === 'Approved'}
+              disabled={busy}
+              onSaved={handleBudgetCodeSaved}
+              onError={setError}
+              onToast={setToast}
+            />
           </div>
 
           <ConveyanceVoucherPreview

@@ -25,7 +25,6 @@ const TRANSPORT_MODES: TransportMode[] = [
   'Car',
   'Uber',
   'Pathao',
-  'Elevated Expressway Toll',
 ];
 
 const PURPOSE_OF_VISIT_OPTIONS: readonly string[] = [
@@ -45,6 +44,86 @@ const STATUS_FILTERS: { label: string; value: string }[] = [
   { label: 'Pending Approval', value: 'Pending Approval' },
   { label: 'Approved', value: 'Approved' },
 ];
+
+const OTHERS_VALUE = '__OTHERS__';
+
+interface DropdownWithOthersProps {
+  id: string;
+  ariaLabel: string;
+  value: string;
+  options: readonly string[];
+  onChange: (nextValue: string) => void;
+  customPlaceholder: string;
+  customAriaLabel: string;
+  emptyOptionLabel?: string;
+}
+
+/** Select dropdown with an "Others" option that reveals a custom text input storing the user's text directly. */
+const DropdownWithOthers: React.FC<DropdownWithOthersProps> = ({
+  id,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+  customPlaceholder,
+  customAriaLabel,
+  emptyOptionLabel,
+}) => {
+  const isPreset = options.includes(value);
+  const [customMode, setCustomMode] = useState<boolean>(() => Boolean(value) && !isPreset);
+
+  useEffect(() => {
+    if (value && isPreset) {
+      setCustomMode(false);
+    }
+  }, [value, isPreset]);
+
+  const showCustomInput = customMode || (Boolean(value) && !isPreset);
+  const selectValue = showCustomInput ? OTHERS_VALUE : value;
+
+  return (
+    <div className="space-y-1.5">
+      <select
+        id={id}
+        aria-label={ariaLabel}
+        value={selectValue}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === OTHERS_VALUE) {
+            setCustomMode(true);
+            onChange(isPreset ? '' : value);
+          } else {
+            setCustomMode(false);
+            onChange(next);
+          }
+        }}
+        className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
+      >
+        {emptyOptionLabel && !value && !showCustomInput && (
+          <option value="">{emptyOptionLabel}</option>
+        )}
+        {options.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+        <option value={OTHERS_VALUE}>Others</option>
+      </select>
+
+      {showCustomInput && (
+        <input
+          type="text"
+          required
+          aria-label={customAriaLabel}
+          placeholder={customPlaceholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full rounded border border-[#2563EB]/60 bg-white px-2 py-1.5 text-base md:text-xs focus:border-[#2563EB] focus:outline-none"
+        />
+      )}
+    </div>
+  );
+};
 
 interface ReceivedWorkViewProps {
   onGoToProfile?: () => void;
@@ -251,23 +330,16 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
       id: `row-${idx}-purpose`,
       label: 'Purpose of Visit',
       control: (
-        <select
+        <DropdownWithOthers
           id={`row-${idx}-purpose`}
-          aria-label={`Row ${idx + 1} purpose`}
+          ariaLabel={`Row ${idx + 1} purpose`}
           value={item.purpose}
-          onChange={(e) => updateItem(idx, { purpose: e.target.value })}
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
-        >
-          {!item.purpose && <option value="">Select purpose</option>}
-          {item.purpose && !PURPOSE_OF_VISIT_OPTIONS.includes(item.purpose) && (
-            <option value={item.purpose}>{item.purpose}</option>
-          )}
-          {PURPOSE_OF_VISIT_OPTIONS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+          options={PURPOSE_OF_VISIT_OPTIONS}
+          onChange={(nextPurpose) => updateItem(idx, { purpose: nextPurpose })}
+          customPlaceholder="Enter custom purpose"
+          customAriaLabel={`Row ${idx + 1} custom purpose`}
+          emptyOptionLabel="Select purpose"
+        />
       ),
     },
     {
@@ -275,21 +347,15 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
       id: `row-${idx}-mode`,
       label: 'Transport Type',
       control: (
-        <select
+        <DropdownWithOthers
           id={`row-${idx}-mode`}
-          aria-label={`Row ${idx + 1} transport mode`}
+          ariaLabel={`Row ${idx + 1} transport mode`}
           value={item.transport_mode}
-          onChange={(e) =>
-            updateItem(idx, { transport_mode: e.target.value as TransportMode })
-          }
-          className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs"
-        >
-          {TRANSPORT_MODES.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+          options={TRANSPORT_MODES}
+          onChange={(nextMode) => updateItem(idx, { transport_mode: nextMode })}
+          customPlaceholder="Enter transport type"
+          customAriaLabel={`Row ${idx + 1} custom transport mode`}
+        />
       ),
     },
     {
@@ -321,10 +387,18 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
     const validItems = items.map((it) => ({
       ...it,
+      from_location: it.from_location.trim(),
+      to_location: it.to_location.trim(),
+      transport_mode: it.transport_mode.trim(),
+      purpose: it.purpose.trim(),
       amount: Number(it.amount),
     }));
-    if (validItems.some((it) => !it.from_location.trim() || !it.to_location.trim() || it.amount <= 0)) {
-      setError('Every travel row must include From, To, and an Amount greater than 0.');
+    if (
+      validItems.some(
+        (it) => !it.from_location || !it.to_location || !it.transport_mode || it.amount <= 0
+      )
+    ) {
+      setError('Every travel row must include From, To, Transport Type, and an Amount greater than 0.');
       return;
     }
 

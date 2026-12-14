@@ -271,9 +271,14 @@ def _render_overlay_page(
     c.drawString(286.0, 753.0, _fit_text(snap.get("designation", ""), "Helvetica-Bold", 8.2, 148.0))
     c.drawString(480.5, 752.5, _fit_text(snap.get("account_no", ""), "Helvetica-Bold", 8.2, 95.0))
 
+    budget_code = (
+        bill_doc.get("budget_code")
+        if "budget_code" in bill_doc and bill_doc.get("budget_code") is not None
+        else snap.get("budget_code", "")
+    )
     c.setFont("Helvetica", 8.2)
     c.drawString(90.0, 739.2, _fit_text(snap.get("employee_id", ""), "Helvetica", 8.2, 128.0))
-    c.drawString(291.0, 739.2, _fit_text(snap.get("budget_code", ""), "Helvetica", 8.2, 143.0))
+    c.drawString(291.0, 739.2, _fit_text(str(budget_code), "Helvetica", 8.2, 143.0))
 
     bank_text = (snap.get("bank_name_branch", "") or "").strip()
     if bank_text:

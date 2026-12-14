@@ -16,7 +16,7 @@ export type TransportMode =
   | 'Car'
   | 'Uber'
   | 'Pathao'
-  | 'Elevated Expressway Toll';
+  | (string & {});
 
 export interface User {
   id: string;
@@ -93,6 +93,7 @@ export interface Bill {
   bill_no: string;
   submission_date: string;
   travel_month: string;
+  budget_code?: string;
   claimant_id: string;
   claimant_snapshot: ClaimantSnapshot;
   items: BillItem[];

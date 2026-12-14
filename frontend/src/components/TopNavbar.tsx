@@ -1,5 +1,5 @@
 import React from 'react';
-import { Briefcase, FileCheck2, LogOut, Shield, UserCircle2 } from 'lucide-react';
+import { Briefcase, LogOut, Shield, UserCircle2 } from 'lucide-react';
 import { sortModesByPriority, useAuth } from '../context/AuthContext';
 import type { AllowedMode } from '../types';
 
@@ -8,13 +8,11 @@ export type MainTab = 'profile' | 'work' | 'users';
 interface TopNavbarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
-  onOpenTemplatePreview: () => void;
 }
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
   activeTab,
   onSelectTab,
-  onOpenTemplatePreview,
 }) => {
   const { user, activeMode, setActiveMode, logout } = useAuth();
   if (!user) return null;
@@ -43,14 +41,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 <span className="text-base font-bold text-[#0F172A] tracking-tight">
                   Conveyance Bill Management
                 </span>
-                <button
-                  type="button"
-                  onClick={onOpenTemplatePreview}
-                  className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-blue-200 px-2 py-0.5 text-[11px] font-medium text-[#475569] hover:text-[#2563EB] transition-colors cursor-pointer"
-                >
-                  <FileCheck2 className="w-3 h-3" aria-hidden="true" />
-                  <span>conveyance.pdf</span>
-                </button>
               </div>
               <p className="text-xs text-[#64748B]">Digital Bill Management System</p>
             </div>

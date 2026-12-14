@@ -140,6 +140,7 @@ export const api = {
     bill_no?: string;
     submission_date: string;
     travel_month: string;
+    budget_code?: string;
     items: BillItem[];
     notes: string;
   }) =>
@@ -154,6 +155,7 @@ export const api = {
       bill_no: string;
       submission_date: string;
       travel_month: string;
+      budget_code?: string;
       items: BillItem[];
       notes: string;
     }
@@ -163,22 +165,34 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  updateBillBudgetCode: (billId: string, budget_code: string) =>
+    apiFetch<Bill>(`/api/bills/${billId}/budget-code`, {
+      method: 'PATCH',
+      body: JSON.stringify({ budget_code }),
+    }),
+
   deleteDraft: (billId: string) =>
     apiFetch<void>(`/api/bills/${billId}`, { method: 'DELETE' }),
 
   submitBill: (billId: string) =>
     apiFetch<Bill>(`/api/bills/${billId}/submit`, { method: 'POST' }),
 
-  checkConfirmBill: (billId: string) =>
-    apiFetch<Bill>(`/api/bills/${billId}/check-confirm`, { method: 'POST' }),
+  checkConfirmBill: (billId: string, budget_code?: string) =>
+    apiFetch<Bill>(`/api/bills/${billId}/check-confirm`, {
+      method: 'POST',
+      ...(budget_code !== undefined ? { body: JSON.stringify({ budget_code }) } : {}),
+    }),
 
   forwardBill: (billId: string) =>
     apiFetch<Bill>(`/api/bills/${billId}/forward`, { method: 'POST' }),
 
-  approveBill: (billId: string, remarks = '') =>
+  approveBill: (billId: string, remarks = '', budget_code?: string) =>
     apiFetch<Bill>(`/api/bills/${billId}/approve`, {
       method: 'POST',
-      body: JSON.stringify({ remarks }),
+      body: JSON.stringify({
+        remarks,
+        ...(budget_code !== undefined ? { budget_code } : {}),
+      }),
     }),
 
   rejectBill: (billId: string, comment: string) =>
