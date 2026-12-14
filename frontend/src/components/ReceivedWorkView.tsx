@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -149,6 +149,29 @@ function emptyItem(): BillItem {
   };
 }
 
+function normalizeBillItem(item: BillItem): BillItem {
+  return {
+    ...item,
+    from_location: item.from_location.trim(),
+    to_location: item.to_location.trim(),
+    transport_mode: item.transport_mode.trim(),
+    purpose: item.purpose.trim(),
+    amount: Number(item.amount),
+  };
+}
+
+function isCompleteBillItem(item: BillItem): boolean {
+  return Boolean(
+    item.date &&
+      item.date.trim().length >= 4 &&
+      item.from_location &&
+      item.to_location &&
+      item.transport_mode &&
+      Number.isFinite(item.amount) &&
+      item.amount > 0
+  );
+}
+
 export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   onInspectTemplate,
 }) => {
@@ -167,11 +190,23 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   const [items, setItems] = useState<BillItem[]>([emptyItem()]);
 
   const [busy, setBusy] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const editingBillIdRef = useRef<string | null>(null);
+  const billNoRef = useRef<string>('');
+  const saveQueueRef = useRef<Promise<Bill | null>>(Promise.resolve(null));
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
   );
+
+  useEffect(() => {
+    editingBillIdRef.current = editingBillId;
+  }, [editingBillId]);
+
+  useEffect(() => {
+    billNoRef.current = billNo;
+  }, [billNo]);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
@@ -211,6 +246,9 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   const startNewBill = async () => {
     setError('');
     setToast('');
+    setAutoSaveStatus('idle');
+    editingBillIdRef.current = null;
+    billNoRef.current = '';
     setEditingBillId(null);
     setSelectedBill(null);
     setSubmissionDate(todayISO());
@@ -220,15 +258,21 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setViewMode('form');
     try {
       const res = await api.getNextBillNo();
+      billNoRef.current = res.bill_no;
       setBillNo(res.bill_no);
     } catch {
-      setBillNo(`CB-${new Date().toISOString().slice(0, 7).replace('-', '')}-01`);
+      const fallbackBillNo = `CB-${new Date().toISOString().slice(0, 7).replace('-', '')}-001`;
+      billNoRef.current = fallbackBillNo;
+      setBillNo(fallbackBillNo);
     }
   };
 
   const startEditBill = (bill: Bill) => {
     setError('');
     setToast('');
+    setAutoSaveStatus('idle');
+    editingBillIdRef.current = bill.id;
+    billNoRef.current = bill.bill_no;
     setEditingBillId(bill.id);
     setSelectedBill(bill);
     setBillNo(bill.bill_no);
@@ -256,9 +300,99 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   };
 
-  const addRow = () => setItems((prev) => [...prev, emptyItem()]);
+  const persistDraft = useCallback(
+    (
+      validItems: BillItem[],
+      metadata: {
+        billNo: string;
+        submissionDate: string;
+        travelMonth: string;
+        notes: string;
+      },
+      options: { background?: boolean } = {}
+    ): Promise<Bill | null> => {
+      const runSave = async (): Promise<Bill | null> => {
+        const activeBillId = editingBillIdRef.current;
+        const resolvedBillNo = metadata.billNo.trim() || billNoRef.current.trim();
+        let saved: Bill;
+        if (activeBillId) {
+          saved = await api.updateBill(activeBillId, {
+            bill_no: resolvedBillNo,
+            submission_date: metadata.submissionDate,
+            travel_month: metadata.travelMonth.trim(),
+            items: validItems,
+            notes: metadata.notes.trim(),
+          });
+        } else {
+          saved = await api.createBill({
+            bill_no: resolvedBillNo || undefined,
+            submission_date: metadata.submissionDate,
+            travel_month: metadata.travelMonth.trim(),
+            items: validItems,
+            notes: metadata.notes.trim(),
+          });
+        }
+        editingBillIdRef.current = saved.id;
+        billNoRef.current = saved.bill_no;
+        setEditingBillId(saved.id);
+        setBillNo(saved.bill_no);
+        setSelectedBill(saved);
 
-  const addNextRow = () =>
+        if (options.background) {
+          setBills((prev) => {
+            if (statusFilter !== 'all' && statusFilter !== saved.status) {
+              return prev;
+            }
+            const exists = prev.some((b) => b.id === saved.id);
+            return exists ? prev.map((b) => (b.id === saved.id ? saved : b)) : [saved, ...prev];
+          });
+        }
+        return saved;
+      };
+
+      const queued = saveQueueRef.current.catch(() => null).then(runSave);
+      saveQueueRef.current = queued;
+      return queued;
+    },
+    [statusFilter]
+  );
+
+  const autoSaveDraft = (snapshotItems: BillItem[]) => {
+    const completedItems = snapshotItems.map(normalizeBillItem).filter(isCompleteBillItem);
+    if (!completedItems.length || !submissionDate || !travelMonth.trim()) {
+      return;
+    }
+
+    setAutoSaveStatus('saving');
+    void persistDraft(
+      completedItems,
+      {
+        billNo,
+        submissionDate,
+        travelMonth,
+        notes,
+      },
+      { background: true }
+    )
+      .then((saved) => {
+        if (saved) {
+          setAutoSaveStatus('saved');
+        }
+      })
+      .catch((err) => {
+        setAutoSaveStatus('error');
+        setError(err instanceof Error ? err.message : 'Failed to auto-save draft.');
+      });
+  };
+
+  const addRow = () => {
+    const snapshot = items;
+    setItems((prev) => [...prev, emptyItem()]);
+    autoSaveDraft(snapshot);
+  };
+
+  const addNextRow = () => {
+    const snapshot = items;
     setItems((prev) => {
       const lastItem = prev[prev.length - 1];
       return [
@@ -269,6 +403,8 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
         },
       ];
     });
+    autoSaveDraft(snapshot);
+  };
 
   const removeRow = (idx: number) => {
     setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
@@ -385,45 +521,22 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setError('');
     setToast('');
 
-    const validItems = items.map((it) => ({
-      ...it,
-      from_location: it.from_location.trim(),
-      to_location: it.to_location.trim(),
-      transport_mode: it.transport_mode.trim(),
-      purpose: it.purpose.trim(),
-      amount: Number(it.amount),
-    }));
-    if (
-      validItems.some(
-        (it) => !it.from_location || !it.to_location || !it.transport_mode || it.amount <= 0
-      )
-    ) {
+    const validItems = items.map(normalizeBillItem);
+    if (validItems.some((it) => !isCompleteBillItem(it))) {
       setError('Every travel row must include From, To, Transport Type, and an Amount greater than 0.');
       return;
     }
 
     setBusy(true);
     try {
-      let saved: Bill;
-      if (editingBillId) {
-        saved = await api.updateBill(editingBillId, {
-          bill_no: billNo.trim(),
-          submission_date: submissionDate,
-          travel_month: travelMonth.trim(),
-          items: validItems,
-          notes: notes.trim(),
-        });
-      } else {
-        saved = await api.createBill({
-          bill_no: billNo.trim() || undefined,
-          submission_date: submissionDate,
-          travel_month: travelMonth.trim(),
-          items: validItems,
-          notes: notes.trim(),
-        });
-      }
-      setSelectedBill(saved);
-      setEditingBillId(saved.id);
+      const saved = await persistDraft(validItems, {
+        billNo,
+        submissionDate,
+        travelMonth,
+        notes,
+      });
+      if (!saved) return;
+      setAutoSaveStatus('saved');
       setToast(`Saved ${saved.bill_no} to Database. Review the bill preview below.`);
       setViewMode('preview');
       await loadBills();
@@ -728,8 +841,25 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
           {/* Dynamic Line Items Table */}
           <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#0F172A]">Conveyance Line Items</h2>
+            <div className="px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-sm font-semibold text-[#0F172A]">Conveyance Line Items</h2>
+                {autoSaveStatus === 'saving' && (
+                  <span className="text-[11px] font-medium text-[#2563EB]">
+                    Auto-saving draft...
+                  </span>
+                )}
+                {autoSaveStatus === 'saved' && (
+                  <span className="text-[11px] font-medium text-emerald-700">
+                    Draft auto-saved
+                  </span>
+                )}
+                {autoSaveStatus === 'error' && (
+                  <span className="text-[11px] font-medium text-red-600">
+                    Auto-save failed
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={addRow}

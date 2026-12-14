@@ -161,7 +161,7 @@ export const ProfileTab: React.FC = () => {
         signature_data: signatureData,
       });
       setUserDirect(updated);
-      setSavedMsg('Profile and signature saved to MongoDB. Future bills and approvals will use these details.');
+      setSavedMsg('Profile and signature saved to database. Future bills and approvals will use these details.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update profile.');
     } finally {
