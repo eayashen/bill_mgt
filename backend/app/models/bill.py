@@ -7,6 +7,7 @@ TransportMode = Literal[
     "Rickshaw",
     "CNG",
     "Bus",
+    "Local bus",
     "Car",
     "Uber",
     "Pathao",

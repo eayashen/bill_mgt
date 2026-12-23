@@ -13,6 +13,7 @@ export type TransportMode =
   | 'Rickshaw'
   | 'CNG'
   | 'Bus'
+  | 'Local bus'
   | 'Car'
   | 'Uber'
   | 'Pathao'

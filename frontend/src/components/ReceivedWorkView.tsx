@@ -25,6 +25,7 @@ const TRANSPORT_MODES: TransportMode[] = [
   'Rickshaw',
   'CNG',
   'Bus',
+  'Local bus',
   'Car',
   'Uber',
   'Pathao',
