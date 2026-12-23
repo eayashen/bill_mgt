@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   Eye,
+  MessageSquare,
   XCircle,
 } from 'lucide-react';
 import { usePaginatedBills } from '../hooks/usePaginatedBills';
@@ -395,6 +396,16 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
               onError={setError}
               onToast={setToast}
             />
+
+            {selectedBill.notes?.trim() && (
+              <div className="pt-3 border-t border-[#E2E8F0] flex items-start gap-2 text-xs text-[#334155]">
+                <MessageSquare className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <span className="font-semibold text-[#0F172A]">Claimant Comment: </span>
+                  <span className="whitespace-pre-wrap">{selectedBill.notes.trim()}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           <ConveyanceVoucherPreview

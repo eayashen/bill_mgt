@@ -6,6 +6,7 @@ import {
   Edit3,
   Eye,
   FilePlus2,
+  MessageSquare,
   Plus,
   Save,
   Send,
@@ -165,12 +166,12 @@ function normalizeBillItem(item: BillItem): BillItem {
 function isCompleteBillItem(item: BillItem): boolean {
   return Boolean(
     item.date &&
-      item.date.trim().length >= 4 &&
-      item.from_location &&
-      item.to_location &&
-      item.transport_mode &&
-      Number.isFinite(item.amount) &&
-      item.amount > 0
+    item.date.trim().length >= 4 &&
+    item.from_location &&
+    item.to_location &&
+    item.transport_mode &&
+    Number.isFinite(item.amount) &&
+    item.amount > 0
   );
 }
 
@@ -187,6 +188,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   const [submissionDate, setSubmissionDate] = useState(todayISO());
   const [travelMonth, setTravelMonth] = useState(currentMonthLabel());
   const [notes, setNotes] = useState('');
+  const [commentOpen, setCommentOpen] = useState(false);
   const [items, setItems] = useState<BillItem[]>([emptyItem()]);
 
   const [busy, setBusy] = useState(false);
@@ -251,6 +253,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setSubmissionDate(todayISO());
     setTravelMonth(currentMonthLabel());
     setNotes('');
+    setCommentOpen(false);
     setItems([emptyItem()]);
     setViewMode('form');
     try {
@@ -276,6 +279,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setSubmissionDate(bill.submission_date);
     setTravelMonth(bill.travel_month);
     setNotes(bill.notes || '');
+    setCommentOpen(Boolean((bill.notes || '').trim()));
     setItems(bill.items.length ? bill.items.map((i) => ({ ...i })) : [emptyItem()]);
     setViewMode('form');
   };
@@ -348,7 +352,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     [statusFilter, upsertBill]
   );
 
-  const autoSaveDraft = (snapshotItems: BillItem[]) => {
+  const autoSaveDraft = (snapshotItems: BillItem[], notesOverride?: string) => {
     const completedItems = snapshotItems.map(normalizeBillItem).filter(isCompleteBillItem);
     if (!completedItems.length || !submissionDate || !travelMonth.trim()) {
       return;
@@ -361,7 +365,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
         billNo,
         submissionDate,
         travelMonth,
-        notes,
+        notes: notesOverride ?? notes,
       },
       { background: true }
     )
@@ -688,79 +692,79 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
                     {bills.map((bill) => (
-                    <React.Fragment key={bill.id}>
-                      <tr className="hover:bg-[#F8FAFC]/80">
-                        <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
-                          {bill.bill_no}
-                        </td>
-                        <td className="px-4 py-3 text-[#475569] tabular-nums whitespace-nowrap">
-                          {bill.submission_date}
-                        </td>
-                        <td className="px-4 py-3 text-[#475569] whitespace-nowrap">
-                          {bill.travel_month}
-                        </td>
-                        <td className="px-4 py-3 text-center tabular-nums text-[#475569]">
-                          {bill.items.length}
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#0F172A]">
-                          {bill.total_amount.toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusPill status={bill.status} />
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openPreview(bill)}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-medium text-[#0F172A] cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Preview</span>
-                            </button>
-                            {canEditStatus(bill.status) && (
+                      <React.Fragment key={bill.id}>
+                        <tr className="hover:bg-[#F8FAFC]/80">
+                          <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                            {bill.bill_no}
+                          </td>
+                          <td className="px-4 py-3 text-[#475569] tabular-nums whitespace-nowrap">
+                            {bill.submission_date}
+                          </td>
+                          <td className="px-4 py-3 text-[#475569] whitespace-nowrap">
+                            {bill.travel_month}
+                          </td>
+                          <td className="px-4 py-3 text-center tabular-nums text-[#475569]">
+                            {bill.items.length}
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#0F172A]">
+                            {bill.total_amount.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusPill status={bill.status} />
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => startEditBill(bill)}
-                                className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-xs font-medium text-[#2563EB] cursor-pointer"
+                                onClick={() => openPreview(bill)}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-medium text-[#0F172A] cursor-pointer"
                               >
-                                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{bill.status === 'Rejected' ? 'Edit & Resubmit' : 'Edit'}</span>
+                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Preview</span>
                               </button>
-                            )}
-                            {bill.status === 'Draft' && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteDraft(bill)}
-                                aria-label={`Delete draft ${bill.bill_no}`}
-                                className="inline-flex items-center rounded-md border border-red-200 bg-white hover:bg-red-50 p-1.5 text-red-600 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                      {bill.status === 'Rejected' && bill.rejection && (
-                        <tr className="bg-red-50/60">
-                          <td colSpan={7} className="px-4 py-2 text-xs text-red-800">
-                            <div className="flex items-start gap-2">
-                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
-                              <div>
-                                <strong>
-                                  Rejected by {bill.rejection.rejected_by_name} ({bill.rejection.rejected_by_role} Mode):
-                                </strong>{' '}
-                                {bill.rejection.comment}
-                              </div>
+                              {canEditStatus(bill.status) && (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditBill(bill)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-xs font-medium text-[#2563EB] cursor-pointer"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{bill.status === 'Rejected' ? 'Edit & Resubmit' : 'Edit'}</span>
+                                </button>
+                              )}
+                              {bill.status === 'Draft' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteDraft(bill)}
+                                  aria-label={`Delete draft ${bill.bill_no}`}
+                                  className="inline-flex items-center rounded-md border border-red-200 bg-white hover:bg-red-50 p-1.5 text-red-600 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  ))}
+                        {bill.status === 'Rejected' && bill.rejection && (
+                          <tr className="bg-red-50/60">
+                            <td colSpan={7} className="px-4 py-2 text-xs text-red-800">
+                              <div className="flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+                                <div>
+                                  <strong>
+                                    Rejected by {bill.rejection.rejected_by_name} ({bill.rejection.rejected_by_role} Mode):
+                                  </strong>{' '}
+                                  {bill.rejection.comment}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -981,6 +985,73 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-expanded={commentOpen}
+                onClick={() => setCommentOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${commentOpen || notes.trim()
+                    ? 'border-[#93C5FD] bg-[#EFF6FF] text-[#2563EB] hover:bg-blue-100'
+                    : 'border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50'
+                  }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Comment</span>
+              </button>
+
+              {!commentOpen && notes.trim() && (
+                <p className="text-xs text-[#475569] truncate max-w-full sm:max-w-xl">
+                  <span className="font-semibold text-[#0F172A]">Note to Checker:</span>{' '}
+                  {notes.trim()}
+                </p>
+              )}
+            </div>
+
+            {commentOpen && (
+              <div className="space-y-2 pt-1">
+                <label
+                  htmlFor="bill-comment"
+                  className="block text-xs font-medium text-[#0F172A]"
+                >
+                  Comment / Information for Checker
+                </label>
+                <textarea
+                  id="bill-comment"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Comment your bus ticket, other ticket, or any additional information..."
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-base md:text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
+                />
+                <div className="flex items-center justify-end gap-2">
+                  {notes.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotes('');
+                        autoSaveDraft(items, '');
+                      }}
+                      className="rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#475569] cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      autoSaveDraft(items, notes);
+                      setCommentOpen(false);
+                    }}
+                    className="rounded-lg border border-blue-200 bg-[#EFF6FF] hover:bg-blue-100 px-3 py-1.5 text-xs font-semibold text-[#2563EB] cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-3">

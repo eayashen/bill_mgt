@@ -454,9 +454,8 @@ def _render_overlay_page(
             sig_data=approved_rec.get("signature_data", ""),
         )
 
-    # 6. Optional Rejection / Notes strip cleanly in bottom margin below Row 25 (y=139.58)
+    # 6. Optional Rejection / Remarks strip cleanly in bottom margin below Row 25 (y=139.58)
     rejection = bill_doc.get("rejection")
-    notes = (bill_doc.get("notes") or "").strip()
     app_remarks = (bill_doc.get("approved_record") or {}).get("remarks", "")
     y_note = 124.0
     if rejection and status_label == "Rejected":
@@ -470,11 +469,6 @@ def _render_overlay_page(
         c.setFillColor(GREEN_700)
         c.drawString(20.0, y_note, _fit_text(f"Approver Remarks: {app_remarks}", "Helvetica-Bold", 7.6, 554.0))
         y_note -= 11.5
-
-    if notes:
-        c.setFont("Helvetica", 7.2)
-        c.setFillColor(SLATE_700)
-        c.drawString(20.0, y_note, _fit_text(f"Claimant Notes: {notes}", "Helvetica", 7.2, 554.0))
 
     c.showPage()
     c.save()
