@@ -151,3 +151,11 @@ class BillResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     submitted_at: Optional[datetime] = None
+
+
+class PaginatedBillsResponse(BaseModel):
+    items: List[BillResponse]
+    total: int
+    has_more: bool
+    skip: int
+    limit: int

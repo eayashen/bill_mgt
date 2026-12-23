@@ -115,6 +115,14 @@ export interface Bill {
   submitted_at?: string | null;
 }
 
+export interface PaginatedBillsResponse {
+  items: Bill[];
+  total: number;
+  has_more: boolean;
+  skip: number;
+  limit: number;
+}
+
 export interface TemplateSchema {
   template_path: string;
   file_size_bytes: number;

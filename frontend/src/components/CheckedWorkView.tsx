@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRightCircle,
@@ -7,10 +7,18 @@ import {
   Eye,
   XCircle,
 } from 'lucide-react';
+import { usePaginatedBills } from '../hooks/usePaginatedBills';
 import { api } from '../lib/api';
 import type { Bill } from '../types';
+import { BillSearchInput } from './BillSearchInput';
 import { BudgetCodeEditor } from './BudgetCodeEditor';
+import {
+  SortableBillHeader,
+  toggleBillSort,
+  type BillSortState,
+} from './ClaimantSortHeader';
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
+import { InfiniteScrollFooter } from './InfiniteScrollFooter';
 import { RejectModal } from './RejectModal';
 import { StatusPill } from './StatusPill';
 
@@ -19,9 +27,9 @@ interface CheckedWorkViewProps {
 }
 
 export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTemplate }) => {
-  const [bills, setBills] = useState<Bill[]>([]);
   const [filter, setFilter] = useState<'queue' | 'all'>('queue');
-  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortState, setSortState] = useState<BillSortState | null>(null);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
   const [budgetCodeDraft, setBudgetCodeDraft] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -29,17 +37,20 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.listBills('Checked', filter);
-      setBills(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load Checked queue.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filter]);
+  const {
+    bills,
+    loading,
+    loadingMore,
+    sentinelRef,
+    reload: loadQueue,
+    upsertBill,
+  } = usePaginatedBills({
+    mode: 'Checked',
+    statusFilter: filter,
+    searchQuery,
+    sortState,
+    onError: setError,
+  });
 
   const openBillDetail = async (bill: Bill) => {
     setError('');
@@ -59,14 +70,10 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
     }
   };
 
-  useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
-
   const handleBudgetCodeSaved = (updated: Bill) => {
     setSelectedBill(updated);
     setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
-    setBills((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+    upsertBill(updated);
   };
 
   const handleCheckConfirm = async () => {
@@ -193,50 +200,66 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
 
       {!selectedBill ? (
         <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFilter('queue')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${filter === 'queue'
-                  ? 'bg-[#2563EB] text-white'
-                  : 'bg-white border border-[#E2E8F0] text-[#475569]'
-                }`}
-            >
-              Active Queue (In Review &amp; Checked)
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${filter === 'all'
-                  ? 'bg-[#2563EB] text-white'
-                  : 'bg-white border border-[#E2E8F0] text-[#475569]'
-                }`}
-            >
-              All Non-Draft Bills
-            </button>
+          <div className="px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFilter('queue')}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${filter === 'queue'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'bg-white border border-[#E2E8F0] text-[#475569]'
+                  }`}
+              >
+                Active Queue (In Review &amp; Checked)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilter('all')}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${filter === 'all'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'bg-white border border-[#E2E8F0] text-[#475569]'
+                  }`}
+              >
+                All Non-Draft Bills
+              </button>
+            </div>
+            <BillSearchInput value={searchQuery} onChange={setSearchQuery} />
           </div>
 
           {loading ? (
             <div className="p-8 text-center text-sm text-[#64748B]">Loading verification queue...</div>
           ) : bills.length === 0 ? (
             <div className="p-10 text-center text-sm text-[#64748B]">
-              No bills are currently awaiting verification in this view.
+              {searchQuery.trim()
+                ? `No bills match “${searchQuery.trim()}”.`
+                : 'No bills are currently awaiting verification in this view.'}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#475569]">
-                    <th scope="col" className="px-4 py-3">Bill No</th>
-                    <th scope="col" className="px-4 py-3">Claimant</th>
-                    <th scope="col" className="px-4 py-3">Period</th>
-                    <th scope="col" className="px-4 py-3 text-right">Amount (BDT)</th>
-                    <th scope="col" className="px-4 py-3">Status</th>
-                    <th scope="col" className="px-4 py-3 text-right">Review</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {bills.map((bill) => (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                      <th scope="col" className="px-4 py-3">Bill No</th>
+                      <SortableBillHeader
+                        label="Claimant"
+                        field="claimant"
+                        sort={sortState}
+                        onToggle={(field) => setSortState((prev) => toggleBillSort(prev, field))}
+                      />
+                      <SortableBillHeader
+                        label="Period"
+                        field="period"
+                        sort={sortState}
+                        onToggle={(field) => setSortState((prev) => toggleBillSort(prev, field))}
+                      />
+                      <th scope="col" className="px-4 py-3 text-right">Amount (BDT)</th>
+                      <th scope="col" className="px-4 py-3">Status</th>
+                      <th scope="col" className="px-4 py-3 text-right">Review</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {bills.map((bill) => (
                     <tr
                       key={bill.id}
                       className="hover:bg-[#F8FAFC] cursor-pointer"
@@ -278,9 +301,11 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <InfiniteScrollFooter sentinelRef={sentinelRef} loadingMore={loadingMore} />
+            </>
           )}
         </div>
       ) : (

@@ -11,10 +11,12 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
+import { usePaginatedBills } from '../hooks/usePaginatedBills';
 import { api } from '../lib/api';
 import { amountToWords } from '../lib/amountToWords';
 import type { Bill, BillItem, BillStatus, TransportMode } from '../types';
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
+import { InfiniteScrollFooter } from './InfiniteScrollFooter';
 import { StatusPill } from './StatusPill';
 
 const TRANSPORT_MODES: TransportMode[] = [
@@ -135,7 +137,7 @@ function todayISO(): string {
 }
 
 function currentMonthLabel(): string {
-  return new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  return new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' });
 }
 
 function emptyItem(): BillItem {
@@ -175,9 +177,7 @@ function isCompleteBillItem(item: BillItem): boolean {
 export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   onInspectTemplate,
 }) => {
-  const [bills, setBills] = useState<Bill[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'list' | 'form' | 'preview'>('list');
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
 
@@ -200,6 +200,19 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
   );
 
+  const {
+    bills,
+    loading,
+    loadingMore,
+    sentinelRef,
+    reload: loadBills,
+    upsertBill,
+  } = usePaginatedBills({
+    mode: 'Received',
+    statusFilter,
+    onError: setError,
+  });
+
   useEffect(() => {
     editingBillIdRef.current = editingBillId;
   }, [editingBillId]);
@@ -215,22 +228,6 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-
-  const loadBills = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.listBills('Received', statusFilter);
-      setBills(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load bills.');
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter]);
-
-  useEffect(() => {
-    loadBills();
-  }, [loadBills]);
 
   const liveTotal = useMemo(
     () =>
@@ -339,13 +336,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
         setSelectedBill(saved);
 
         if (options.background) {
-          setBills((prev) => {
-            if (statusFilter !== 'all' && statusFilter !== saved.status) {
-              return prev;
-            }
-            const exists = prev.some((b) => b.id === saved.id);
-            return exists ? prev.map((b) => (b.id === saved.id ? saved : b)) : [saved, ...prev];
-          });
+          upsertBill(saved, statusFilter === 'all' || statusFilter === saved.status);
         }
         return saved;
       };
@@ -354,7 +345,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
       saveQueueRef.current = queued;
       return queued;
     },
-    [statusFilter]
+    [statusFilter, upsertBill]
   );
 
   const autoSaveDraft = (snapshotItems: BillItem[]) => {
@@ -681,21 +672,22 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#475569]">
-                    <th scope="col" className="px-4 py-3">Bill No</th>
-                    <th scope="col" className="px-4 py-3">Date</th>
-                    <th scope="col" className="px-4 py-3">Travel Period</th>
-                    <th scope="col" className="px-4 py-3 text-center">Items</th>
-                    <th scope="col" className="px-4 py-3 text-right">Amount</th>
-                    <th scope="col" className="px-4 py-3">Status</th>
-                    <th scope="col" className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {bills.map((bill) => (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                      <th scope="col" className="px-4 py-3">Bill No</th>
+                      <th scope="col" className="px-4 py-3">Date</th>
+                      <th scope="col" className="px-4 py-3">Travel Period</th>
+                      <th scope="col" className="px-4 py-3 text-center">Items</th>
+                      <th scope="col" className="px-4 py-3 text-right">Amount</th>
+                      <th scope="col" className="px-4 py-3">Status</th>
+                      <th scope="col" className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {bills.map((bill) => (
                     <React.Fragment key={bill.id}>
                       <tr className="hover:bg-[#F8FAFC]/80">
                         <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
@@ -769,9 +761,11 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                       )}
                     </React.Fragment>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <InfiniteScrollFooter sentinelRef={sentinelRef} loadingMore={loadingMore} />
+            </>
           )}
         </div>
       )}
@@ -832,7 +826,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   required
                   value={travelMonth}
                   onChange={(e) => setTravelMonth(e.target.value)}
-                  placeholder="e.g. December 2026"
+                  placeholder="e.g. Dec 2026"
                   className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
                 />
               </div>

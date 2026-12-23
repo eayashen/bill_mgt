@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Literal, Optional, Tuple
 import uuid
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 from app.config import settings
@@ -15,6 +17,7 @@ from app.models.bill import (
     BillUpdate,
     BudgetCodeUpdateRequest,
     CheckConfirmRequest,
+    PaginatedBillsResponse,
     RejectRequest,
 )
 from app.services.auth_service import assert_user_has_mode, get_current_user
@@ -134,13 +137,26 @@ async def get_next_bill_number(
     return {"bill_no": await _generate_next_bill_no(db)}
 
 
-@router.get("", response_model=List[BillResponse])
-async def list_bills(
-    mode: Optional[str] = Query(default=None, description="Active dashboard mode: Received, Checked, or Approved"),
-    status_filter: Optional[str] = Query(default=None, description="Optional queue/status filter"),
-    current_user=Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_database),
-):
+_PERIOD_DATE_FORMATS = ("%b %Y", "%B %Y", "%Y-%m", "%Y/%m")
+
+
+def _parse_period_sort_key(period: str) -> Tuple[int, float, str]:
+    trimmed = (period or "").strip()
+    lower = trimmed.lower()
+    for fmt in _PERIOD_DATE_FORMATS:
+        try:
+            dt = datetime.strptime(trimmed, fmt).replace(tzinfo=timezone.utc)
+            return (0, dt.timestamp(), lower)
+        except ValueError:
+            continue
+    return (1, 0.0, lower)
+
+
+def _build_bills_query(
+    mode: Optional[str],
+    status_filter: Optional[str],
+    current_user: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
     allowed = current_user.get("allowed_modes", [])
     if mode:
         if mode not in ("Received", "Checked", "Approved"):
@@ -151,12 +167,11 @@ async def list_bills(
         query: Dict[str, Any] = {}
         if status_filter and status_filter != "all":
             query["status"] = status_filter
-        docs = await db.bills.find(query, _BILL_LIST_PROJECTION).sort("updated_at", -1).to_list(length=300)
-        return [_serialize_bill(d) for d in docs]
+        return query
     elif allowed:
         active_mode = next((m for m in ("Approved", "Checked", "Received") if m in allowed), allowed[0])
     else:
-        return []
+        return None
 
     query = {}
     if active_mode == "Received":
@@ -177,6 +192,112 @@ async def list_bills(
             query["status"] = {"$in": ["Pending Approval", "Approved", "Rejected"]}
         else:
             query["status"] = status_filter
+    return query
+
+
+def _apply_bill_search(query: Dict[str, Any], search: Optional[str]) -> Dict[str, Any]:
+    needle = (search or "").strip()
+    if not needle:
+        return query
+    pattern = re.escape(needle)
+    search_clause = {
+        "$or": [
+            {"bill_no": {"$regex": pattern, "$options": "i"}},
+            {"claimant_snapshot.employee_name": {"$regex": pattern, "$options": "i"}},
+            {"travel_month": {"$regex": pattern, "$options": "i"}},
+        ]
+    }
+    if not query:
+        return search_clause
+    return {"$and": [query, search_clause]}
+
+
+@router.get("/paged", response_model=PaginatedBillsResponse)
+async def list_bills_paged(
+    mode: Optional[str] = Query(default=None, description="Active dashboard mode: Received, Checked, or Approved"),
+    status_filter: Optional[str] = Query(default=None, description="Optional queue/status filter"),
+    search: Optional[str] = Query(default=None, description="Filter across Bill No, Claimant, and Period"),
+    sort_field: Optional[Literal["claimant", "period"]] = Query(default=None),
+    sort_order: Optional[Literal["asc", "desc"]] = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    current_user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    base_query = _build_bills_query(mode, status_filter, current_user)
+    if base_query is None:
+        return PaginatedBillsResponse(items=[], total=0, has_more=False, skip=skip, limit=limit)
+
+    query = _apply_bill_search(base_query, search)
+
+    if sort_field in ("claimant", "period"):
+        projection = (
+            {"_id": 1, "bill_no": 1, "claimant_snapshot.employee_name": 1}
+            if sort_field == "claimant"
+            else {"_id": 1, "bill_no": 1, "travel_month": 1}
+        )
+        meta_docs = await db.bills.find(query, projection).to_list(length=None)
+        total = len(meta_docs)
+        if total == 0 or skip >= total:
+            return PaginatedBillsResponse(items=[], total=total, has_more=False, skip=skip, limit=limit)
+
+        meta_docs.sort(key=lambda d: ((d.get("bill_no") or "").lower(), str(d["_id"])))
+        reverse = sort_order == "desc"
+        if sort_field == "claimant":
+            meta_docs.sort(
+                key=lambda d: ((d.get("claimant_snapshot") or {}).get("employee_name") or "").strip().lower(),
+                reverse=reverse,
+            )
+        else:
+            meta_docs.sort(
+                key=lambda d: _parse_period_sort_key(d.get("travel_month") or ""),
+                reverse=reverse,
+            )
+
+        page_ids = [d["_id"] for d in meta_docs[skip : skip + limit]]
+        docs = await db.bills.find({"_id": {"$in": page_ids}}, _BILL_LIST_PROJECTION).to_list(length=len(page_ids))
+        by_id = {d["_id"]: d for d in docs}
+        ordered_docs = [by_id[oid] for oid in page_ids if oid in by_id]
+        serialized = [_serialize_bill(d) for d in ordered_docs]
+        return PaginatedBillsResponse(
+            items=serialized,
+            total=total,
+            has_more=(skip + len(serialized)) < total,
+            skip=skip,
+            limit=limit,
+        )
+
+    total = await db.bills.count_documents(query)
+    if total == 0 or skip >= total:
+        return PaginatedBillsResponse(items=[], total=total, has_more=False, skip=skip, limit=limit)
+
+    docs = (
+        await db.bills.find(query, _BILL_LIST_PROJECTION)
+        .sort([("updated_at", DESCENDING), ("_id", DESCENDING)])
+        .skip(skip)
+        .limit(limit)
+        .to_list(length=limit)
+    )
+    serialized = [_serialize_bill(d) for d in docs]
+    return PaginatedBillsResponse(
+        items=serialized,
+        total=total,
+        has_more=(skip + len(serialized)) < total,
+        skip=skip,
+        limit=limit,
+    )
+
+
+@router.get("", response_model=List[BillResponse])
+async def list_bills(
+    mode: Optional[str] = Query(default=None, description="Active dashboard mode: Received, Checked, or Approved"),
+    status_filter: Optional[str] = Query(default=None, description="Optional queue/status filter"),
+    current_user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    query = _build_bills_query(mode, status_filter, current_user)
+    if query is None:
+        return []
 
     docs = await db.bills.find(query, _BILL_LIST_PROJECTION).sort("updated_at", -1).to_list(length=300)
     return [_serialize_bill(d) for d in docs]

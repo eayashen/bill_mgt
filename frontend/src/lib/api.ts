@@ -1,4 +1,4 @@
-import type { AllowedMode, Bill, BillItem, TemplateSchema, User } from '../types';
+import type { AllowedMode, Bill, BillItem, PaginatedBillsResponse, TemplateSchema, User } from '../types';
 
 const TOKEN_KEY = 'cbms_auth_token';
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
@@ -133,6 +133,26 @@ export const api = {
     if (statusFilter) params.set('status_filter', statusFilter);
     const qs = params.toString();
     return apiFetch<Bill[]>(`/api/bills${qs ? `?${qs}` : ''}`);
+  },
+  listBillsPaged: (options: {
+    mode?: AllowedMode;
+    statusFilter?: string;
+    search?: string;
+    sortField?: 'claimant' | 'period' | null;
+    sortOrder?: 'asc' | 'desc' | null;
+    skip?: number;
+    limit?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (options.mode) params.set('mode', options.mode);
+    if (options.statusFilter) params.set('status_filter', options.statusFilter);
+    if (options.search?.trim()) params.set('search', options.search.trim());
+    if (options.sortField) params.set('sort_field', options.sortField);
+    if (options.sortOrder) params.set('sort_order', options.sortOrder);
+    if (typeof options.skip === 'number') params.set('skip', String(options.skip));
+    if (typeof options.limit === 'number') params.set('limit', String(options.limit));
+    const qs = params.toString();
+    return apiFetch<PaginatedBillsResponse>(`/api/bills/paged${qs ? `?${qs}` : ''}`);
   },
   getBill: (billId: string) => apiFetch<Bill>(`/api/bills/${billId}`),
 
