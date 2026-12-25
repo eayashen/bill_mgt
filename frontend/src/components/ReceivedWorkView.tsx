@@ -134,8 +134,21 @@ interface ReceivedWorkViewProps {
   onInspectTemplate: () => void;
 }
 
+function formatLocalISO(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return formatLocalISO(new Date());
+}
+
+function nextDayISO(): string {
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  return formatLocalISO(next);
 }
 
 function currentMonthLabel(): string {
@@ -186,7 +199,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   // Form state
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [billNo, setBillNo] = useState('');
-  const [submissionDate, setSubmissionDate] = useState(todayISO());
+  const [submissionDate, setSubmissionDate] = useState(nextDayISO());
   const [travelMonth, setTravelMonth] = useState(currentMonthLabel());
   const [notes, setNotes] = useState('');
   const [commentOpen, setCommentOpen] = useState(false);
@@ -198,6 +211,8 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   const [toast, setToast] = useState('');
   const editingBillIdRef = useRef<string | null>(null);
   const billNoRef = useRef<string>('');
+  const submissionDateRef = useRef<string>(nextDayISO());
+  const customSubmissionDateRef = useRef<boolean>(false);
   const saveQueueRef = useRef<Promise<Bill | null>>(Promise.resolve(null));
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
@@ -243,6 +258,27 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
   const liveWords = useMemo(() => amountToWords(liveTotal), [liveTotal]);
 
+  const refreshSubmissionDateToNextDay = (): string => {
+    customSubmissionDateRef.current = false;
+    const nextDate = nextDayISO();
+    submissionDateRef.current = nextDate;
+    setSubmissionDate(nextDate);
+    return nextDate;
+  };
+
+  const syncSubmissionDateIfAuto = (): string => {
+    if (customSubmissionDateRef.current) {
+      return submissionDateRef.current;
+    }
+    const nextDate = nextDayISO();
+    submissionDateRef.current = nextDate;
+    setSubmissionDate(nextDate);
+    return nextDate;
+  };
+
+  const resolveSubmissionDateForSave = (): string =>
+    customSubmissionDateRef.current ? submissionDateRef.current : syncSubmissionDateIfAuto();
+
   const startNewBill = async () => {
     setError('');
     setToast('');
@@ -251,7 +287,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     billNoRef.current = '';
     setEditingBillId(null);
     setSelectedBill(null);
-    setSubmissionDate(todayISO());
+    refreshSubmissionDateToNextDay();
     setTravelMonth(currentMonthLabel());
     setNotes('');
     setCommentOpen(false);
@@ -277,7 +313,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setEditingBillId(bill.id);
     setSelectedBill(bill);
     setBillNo(bill.bill_no);
-    setSubmissionDate(bill.submission_date);
+    refreshSubmissionDateToNextDay();
     setTravelMonth(bill.travel_month);
     setNotes(bill.notes || '');
     setCommentOpen(Boolean((bill.notes || '').trim()));
@@ -299,6 +335,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   };
 
   const updateItem = (idx: number, patch: Partial<BillItem>) => {
+    syncSubmissionDateIfAuto();
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   };
 
@@ -355,7 +392,8 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
   const autoSaveDraft = (snapshotItems: BillItem[], notesOverride?: string) => {
     const completedItems = snapshotItems.map(normalizeBillItem).filter(isCompleteBillItem);
-    if (!completedItems.length || !submissionDate || !travelMonth.trim()) {
+    const activeSubmissionDate = resolveSubmissionDateForSave();
+    if (!completedItems.length || !activeSubmissionDate || !travelMonth.trim()) {
       return;
     }
 
@@ -364,7 +402,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
       completedItems,
       {
         billNo,
-        submissionDate,
+        submissionDate: activeSubmissionDate,
         travelMonth,
         notes: notesOverride ?? notes,
       },
@@ -383,12 +421,14 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
   const addRow = () => {
     const snapshot = items;
+    syncSubmissionDateIfAuto();
     setItems((prev) => [...prev, emptyItem()]);
     autoSaveDraft(snapshot);
   };
 
   const addNextRow = () => {
     const snapshot = items;
+    syncSubmissionDateIfAuto();
     setItems((prev) => {
       const lastItem = prev[prev.length - 1];
       return [
@@ -403,6 +443,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   };
 
   const removeRow = (idx: number) => {
+    syncSubmissionDateIfAuto();
     setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
   };
 
@@ -527,7 +568,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     try {
       const saved = await persistDraft(validItems, {
         billNo,
-        submissionDate,
+        submissionDate: resolveSubmissionDateForSave(),
         travelMonth,
         notes,
       });
@@ -804,7 +845,10 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   type="text"
                   required
                   value={billNo}
-                  onChange={(e) => setBillNo(e.target.value)}
+                  onChange={(e) => {
+                    syncSubmissionDateIfAuto();
+                    setBillNo(e.target.value);
+                  }}
                   className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm tabular-nums focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -817,7 +861,12 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   type="date"
                   required
                   value={submissionDate}
-                  onChange={(e) => setSubmissionDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    customSubmissionDateRef.current = Boolean(val);
+                    submissionDateRef.current = val;
+                    setSubmissionDate(val);
+                  }}
                   className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm tabular-nums focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -830,7 +879,10 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   type="text"
                   required
                   value={travelMonth}
-                  onChange={(e) => setTravelMonth(e.target.value)}
+                  onChange={(e) => {
+                    syncSubmissionDateIfAuto();
+                    setTravelMonth(e.target.value);
+                  }}
                   placeholder="e.g. Dec 2026"
                   className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-base md:text-sm focus:border-[#2563EB] focus:outline-none"
                 />
@@ -1023,7 +1075,10 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                   id="bill-comment"
                   rows={3}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => {
+                    syncSubmissionDateIfAuto();
+                    setNotes(e.target.value);
+                  }}
                   placeholder="Comment your bus ticket, other ticket, or any additional information..."
                   className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-base md:text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
                 />
