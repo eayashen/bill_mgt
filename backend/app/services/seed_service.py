@@ -31,6 +31,7 @@ async def ensure_super_admin(db: AsyncIOMotorDatabase) -> None:
             "password_hash": hash_password(password),
             "role_type": "Super Admin",
             "is_super_admin": True,
+            "is_dw_staff": False,
             "allowed_modes": [],
             "is_active": True,
             "employee_name": "System Super Admin",

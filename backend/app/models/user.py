@@ -39,6 +39,7 @@ class UserCreate(BaseModel):
     role_type: RoleType = "Received User"
     allowed_modes: List[AllowedMode] = Field(default_factory=lambda: ["Received"])
     is_super_admin: bool = False
+    is_dw_staff: bool = False
     is_active: bool = True
 
     @field_validator("username")
@@ -65,6 +66,7 @@ class UserUpdate(BaseModel):
     role_type: Optional[RoleType] = None
     allowed_modes: Optional[List[AllowedMode]] = None
     is_super_admin: Optional[bool] = None
+    is_dw_staff: Optional[bool] = None
     is_active: Optional[bool] = None
 
     @field_validator("email", mode="before")
@@ -97,6 +99,7 @@ class UserResponse(BaseModel):
     email: str
     role_type: str
     is_super_admin: bool
+    is_dw_staff: bool = False
     allowed_modes: List[str]
     is_active: bool
     employee_name: str

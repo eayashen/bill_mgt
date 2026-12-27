@@ -60,6 +60,13 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
             IndexModel([("submitted_at", DESCENDING)], name="idx_submitted_at"),
         ]
     )
+    await db.timesheets.create_indexes(
+        [
+            IndexModel([("sheet_no", ASCENDING)], unique=True, name="uniq_sheet_no"),
+            IndexModel([("claimant_id", ASCENDING), ("updated_at", DESCENDING)], name="idx_ts_claimant_updated"),
+            IndexModel([("status", ASCENDING), ("updated_at", DESCENDING)], name="idx_ts_status_updated"),
+        ]
+    )
 
 
 async def close_mongo_connection() -> None:

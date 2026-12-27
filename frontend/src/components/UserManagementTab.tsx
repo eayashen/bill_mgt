@@ -28,6 +28,7 @@ export const UserManagementTab: React.FC = () => {
   const [roleType, setRoleType] = useState('Received User');
   const [selectedModes, setSelectedModes] = useState<AllowedMode[]>(['Received']);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [isDwStaff, setIsDwStaff] = useState(false);
   const [creating, setCreating] = useState(false);
 
   // Edit Permissions modal
@@ -36,6 +37,7 @@ export const UserManagementTab: React.FC = () => {
   const [editRoleType, setEditRoleType] = useState('');
   const [editModes, setEditModes] = useState<AllowedMode[]>([]);
   const [editSuperAdmin, setEditSuperAdmin] = useState(false);
+  const [editDwStaff, setEditDwStaff] = useState(false);
 
   // Reset Password modal
   const resetDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -88,6 +90,7 @@ export const UserManagementTab: React.FC = () => {
         role_type: roleType,
         allowed_modes: selectedModes,
         is_super_admin: isSuperAdmin,
+        is_dw_staff: isDwStaff,
         is_active: true,
       });
       setToast(`Created user account "${created.username}" (${created.role_type}).`);
@@ -95,6 +98,7 @@ export const UserManagementTab: React.FC = () => {
       setUsername('');
       setEmail('');
       setPassword('');
+      setIsDwStaff(false);
       handlePresetChange('Received User');
       await loadUsers();
     } catch (err) {
@@ -109,6 +113,7 @@ export const UserManagementTab: React.FC = () => {
     setEditRoleType(u.role_type);
     setEditModes([...u.allowed_modes]);
     setEditSuperAdmin(u.is_super_admin);
+    setEditDwStaff(Boolean(u.is_dw_staff));
     editDialogRef.current?.showModal();
   };
 
@@ -122,6 +127,7 @@ export const UserManagementTab: React.FC = () => {
         role_type: editRoleType,
         allowed_modes: editModes,
         is_super_admin: editSuperAdmin,
+        is_dw_staff: editDwStaff,
       });
       editDialogRef.current?.close();
       setEditingUser(null);
@@ -311,6 +317,15 @@ export const UserManagementTab: React.FC = () => {
                   />
                   <span className="font-semibold text-[#2563EB]">Super Admin</span>
                 </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isDwStaff}
+                    onChange={(e) => setIsDwStaff(e.target.checked)}
+                    className="accent-[#0D9488] w-4 h-4"
+                  />
+                  <span className="font-semibold text-[#0F766E]">Is DW Staff</span>
+                </label>
               </div>
             </div>
 
@@ -366,6 +381,11 @@ export const UserManagementTab: React.FC = () => {
                         {u.is_super_admin && (
                           <span className="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-semibold text-[#2563EB]">
                             Super Admin
+                          </span>
+                        )}
+                        {u.is_dw_staff && (
+                          <span className="rounded bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">
+                            DW Staff
                           </span>
                         )}
                         {sortModesByPriority(u.allowed_modes).map((m) => (
@@ -508,6 +528,15 @@ export const UserManagementTab: React.FC = () => {
                   className="accent-[#2563EB] w-4 h-4"
                 />
                 <span className="font-semibold text-[#2563EB]">Super Admin</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editDwStaff}
+                  onChange={(e) => setEditDwStaff(e.target.checked)}
+                  className="accent-[#0D9488] w-4 h-4"
+                />
+                <span className="font-semibold text-[#0F766E]">Is DW Staff</span>
               </label>
             </div>
           </div>

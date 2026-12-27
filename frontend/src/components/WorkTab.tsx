@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { DWTimeSheetPage } from '../pages/DWTimeSheetPage';
 import { ApprovedWorkView } from './ApprovedWorkView';
 import { CheckedWorkView } from './CheckedWorkView';
 import { ReceivedWorkView } from './ReceivedWorkView';
@@ -10,13 +11,24 @@ interface WorkTabProps {
 }
 
 export const WorkTab: React.FC<WorkTabProps> = ({ onGoToProfile, onInspectTemplate }) => {
-  const { activeMode } = useAuth();
+  const { activeMode, user } = useAuth();
+  const [receivedModule, setReceivedModule] = useState<'conveyance' | 'timesheet'>('conveyance');
+  const isDwStaff = Boolean(user?.is_dw_staff);
 
   if (activeMode === 'Received') {
+    if (isDwStaff && receivedModule === 'timesheet') {
+      return (
+        <DWTimeSheetPage
+          onGoToProfile={onGoToProfile}
+          onBackToConveyance={() => setReceivedModule('conveyance')}
+        />
+      );
+    }
     return (
       <ReceivedWorkView
         onGoToProfile={onGoToProfile}
         onInspectTemplate={onInspectTemplate}
+        onOpenTimeSheet={isDwStaff ? () => setReceivedModule('timesheet') : undefined}
       />
     );
   }

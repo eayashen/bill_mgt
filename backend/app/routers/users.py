@@ -43,6 +43,7 @@ async def create_user(
         "password_hash": hash_password(payload.password),
         "role_type": payload.role_type,
         "is_super_admin": payload.is_super_admin,
+        "is_dw_staff": payload.is_dw_staff,
         "allowed_modes": ordered_modes,
         "is_active": payload.is_active,
         "employee_name": payload.full_name.strip(),
@@ -102,6 +103,8 @@ async def update_user(
         updates["role_type"] = payload.role_type
     if payload.is_super_admin is not None:
         updates["is_super_admin"] = payload.is_super_admin
+    if payload.is_dw_staff is not None:
+        updates["is_dw_staff"] = payload.is_dw_staff
     if payload.is_active is not None:
         updates["is_active"] = payload.is_active
     if payload.allowed_modes is not None:

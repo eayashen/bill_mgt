@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
+  CalendarCheck2,
   Download,
   Edit3,
   Eye,
@@ -132,6 +133,7 @@ const DropdownWithOthers: React.FC<DropdownWithOthersProps> = ({
 interface ReceivedWorkViewProps {
   onGoToProfile?: () => void;
   onInspectTemplate: () => void;
+  onOpenTimeSheet?: () => void;
 }
 
 function formatLocalISO(date: Date): string {
@@ -191,6 +193,7 @@ function isCompleteBillItem(item: BillItem): boolean {
 
 export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   onInspectTemplate,
+  onOpenTimeSheet,
 }) => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'form' | 'preview'>('list');
@@ -642,14 +645,26 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
         </div>
 
         {viewMode === 'list' ? (
-          <button
-            type="button"
-            onClick={startNewBill}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
-          >
-            <FilePlus2 className="w-4 h-4" aria-hidden="true" />
-            <span>New Conveyance Bill</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onOpenTimeSheet && (
+              <button
+                type="button"
+                onClick={onOpenTimeSheet}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#0F766E] bg-white hover:bg-teal-50 px-4 py-2.5 text-sm font-semibold text-[#0F766E] shadow-xs transition-colors cursor-pointer"
+              >
+                <CalendarCheck2 className="w-4 h-4" aria-hidden="true" />
+                <span>DW Time Sheet</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={startNewBill}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
+            >
+              <FilePlus2 className="w-4 h-4" aria-hidden="true" />
+              <span>New Conveyance Bill</span>
+            </button>
+          </div>
         ) : (
           <button
             type="button"

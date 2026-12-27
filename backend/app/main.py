@@ -6,7 +6,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import settings
 from app.database import close_mongo_connection, connect_to_mongo
-from app.routers import auth, bills, profile, templates, users
+from app.routers import auth, bills, profile, templates, timesheets, users
 from app.services.pdf_service import ensure_conveyance_template
 from app.services.seed_service import ensure_super_admin
 
@@ -51,6 +51,7 @@ app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(users.router)
 app.include_router(bills.router)
+app.include_router(timesheets.router)
 app.include_router(templates.router)
 
 

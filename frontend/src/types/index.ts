@@ -26,6 +26,7 @@ export interface User {
   email: string;
   role_type: string;
   is_super_admin: boolean;
+  is_dw_staff: boolean;
   allowed_modes: AllowedMode[];
   is_active: boolean;
   employee_name: string;

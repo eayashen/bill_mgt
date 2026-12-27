@@ -69,6 +69,7 @@ def serialize_user(doc: Dict[str, Any]) -> Dict[str, Any]:
         "email": doc.get("email") or "",
         "role_type": doc.get("role_type", "Received User"),
         "is_super_admin": bool(doc.get("is_super_admin", False)),
+        "is_dw_staff": bool(doc.get("is_dw_staff", False)),
         "allowed_modes": [m for m in ("Approved", "Checked", "Received") if m in doc.get("allowed_modes", [])],
         "is_active": bool(doc.get("is_active", True)),
         "employee_name": doc.get("employee_name", doc.get("full_name", "")),

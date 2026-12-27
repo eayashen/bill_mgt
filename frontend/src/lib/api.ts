@@ -19,7 +19,7 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
@@ -98,6 +98,7 @@ export const api = {
     role_type: string;
     allowed_modes: AllowedMode[];
     is_super_admin: boolean;
+    is_dw_staff?: boolean;
     is_active: boolean;
   }) =>
     apiFetch<User>('/api/users', {
@@ -112,6 +113,7 @@ export const api = {
       role_type: string;
       allowed_modes: AllowedMode[];
       is_super_admin: boolean;
+      is_dw_staff: boolean;
       is_active: boolean;
     }>
   ) =>
