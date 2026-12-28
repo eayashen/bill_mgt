@@ -164,18 +164,22 @@ function emptyItem(): BillItem {
     to_location: '',
     transport_mode: 'Auto',
     purpose: 'Field Visit (Implementation)',
-    amount: 0,
+    amount: Number.NaN,
   };
 }
 
 function normalizeBillItem(item: BillItem): BillItem {
+  const parsedAmount =
+    typeof item.amount === 'string' && String(item.amount).trim() === ''
+      ? Number.NaN
+      : Number(item.amount);
   return {
     ...item,
     from_location: item.from_location.trim(),
     to_location: item.to_location.trim(),
     transport_mode: item.transport_mode.trim(),
     purpose: item.purpose.trim(),
-    amount: Number(item.amount),
+    amount: parsedAmount,
   };
 }
 
@@ -545,7 +549,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           aria-label={`Row ${idx + 1} amount`}
           required
           min="0"
-          step="0.01"
+          step="1"
           value={Number.isFinite(item.amount) ? item.amount : ''}
           onChange={(e) => {
             const raw = e.target.value;
