@@ -187,7 +187,7 @@ function isCompleteBillItem(item: BillItem): boolean {
     item.to_location &&
     item.transport_mode &&
     Number.isFinite(item.amount) &&
-    item.amount > 0
+    item.amount >= 0
   );
 }
 
@@ -544,12 +544,13 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
           type="number"
           aria-label={`Row ${idx + 1} amount`}
           required
-          min="1"
+          min="0"
           step="0.01"
-          value={item.amount || ''}
-          onChange={(e) =>
-            updateItem(idx, { amount: parseFloat(e.target.value) || 0 })
-          }
+          value={Number.isFinite(item.amount) ? item.amount : ''}
+          onChange={(e) => {
+            const raw = e.target.value;
+            updateItem(idx, { amount: raw === '' ? Number.NaN : Number(raw) });
+          }}
           className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-base md:text-xs text-right tabular-nums"
         />
       ),
@@ -563,7 +564,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
     const validItems = items.map(normalizeBillItem);
     if (validItems.some((it) => !isCompleteBillItem(it))) {
-      setError('Every travel row must include From, To, Transport Type, and an Amount greater than 0.');
+      setError('Every travel row must include From, To, Transport Type, and an Amount of 0 or greater.');
       return;
     }
 

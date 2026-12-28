@@ -22,7 +22,7 @@ class BillItemInput(BaseModel):
     to_location: str = Field(..., min_length=1, max_length=120)
     transport_mode: str = Field(default="Auto", min_length=1, max_length=80)
     purpose: str = Field(default="Field Visit (Implementation)", max_length=240)
-    amount: float = Field(..., gt=0, le=10_000_000)
+    amount: float = Field(..., ge=0, le=10_000_000)
 
     @field_validator("transport_mode")
     @classmethod
