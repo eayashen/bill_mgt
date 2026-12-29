@@ -35,7 +35,10 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
 }) => {
   const [detail, setDetail] = useState<DWTimeSheet | null>(timesheet);
   const [budgetCodeDraft, setBudgetCodeDraft] = useState('');
+  const [checkedDateDraft, setCheckedDateDraft] = useState('');
+  const [approvedDateDraft, setApprovedDateDraft] = useState('');
   const [savingBudget, setSavingBudget] = useState(false);
+  const [savingDates, setSavingDates] = useState(false);
   const [busy, setBusy] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [error, setError] = useState('');
@@ -46,7 +49,11 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
     setError('');
     setToast('');
     const initialCode = timesheet?.budget_code ?? timesheet?.claimant_snapshot?.budget_code ?? '';
+    const initialCheckedDate = timesheet?.checked_date ?? '';
+    const initialApprovedDate = timesheet?.approved_date ?? '';
     setBudgetCodeDraft(initialCode);
+    setCheckedDateDraft(initialCheckedDate);
+    setApprovedDateDraft(initialApprovedDate);
 
     if (!open || !timesheet) return;
     let active = true;
@@ -59,6 +66,12 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
           curr === initialCode
             ? (full.budget_code ?? full.claimant_snapshot?.budget_code ?? '')
             : curr
+        );
+        setCheckedDateDraft((curr) =>
+          curr === initialCheckedDate ? (full.checked_date ?? '') : curr
+        );
+        setApprovedDateDraft((curr) =>
+          curr === initialApprovedDate ? (full.approved_date ?? '') : curr
         );
       })
       .catch(() => {
@@ -74,10 +87,37 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
   }
 
   const savedCode = (detail.budget_code ?? detail.claimant_snapshot?.budget_code ?? '').trim();
+  const savedCheckedDate = (detail.checked_date ?? '').trim();
+  const savedApprovedDate = (detail.approved_date ?? '').trim();
   const canEditBudgetCode =
     mode === 'Checked'
       ? detail.status === 'In Review' || detail.status === 'Checked'
       : detail.status === 'Pending Approval' || detail.status === 'Approved';
+  const datesDirty =
+    mode === 'Checked'
+      ? checkedDateDraft !== savedCheckedDate || approvedDateDraft !== savedApprovedDate
+      : approvedDateDraft !== savedApprovedDate;
+
+  const handleSaveDates = async () => {
+    setSavingDates(true);
+    setError('');
+    setToast('');
+    try {
+      const updated = await timesheetApi.updateTimeSheetDates(detail.id, {
+        ...(mode === 'Checked' ? { checked_date: checkedDateDraft || undefined } : {}),
+        approved_date: approvedDateDraft || undefined,
+      });
+      setDetail(updated);
+      setCheckedDateDraft(updated.checked_date ?? '');
+      setApprovedDateDraft(updated.approved_date ?? '');
+      onUpdated(updated);
+      setToast(`Updated approval dates for ${updated.sheet_no}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update dates.');
+    } finally {
+      setSavingDates(false);
+    }
+  };
 
   const handleSaveBudgetCode = async () => {
     setSavingBudget(true);
@@ -100,17 +140,24 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
   };
 
   const handleCheckConfirm = async () => {
+    if (!checkedDateDraft) {
+      setError('Please select Checked by Date before confirming.');
+      return;
+    }
     setBusy(true);
     setError('');
     setToast('');
     try {
       const nextCode = budgetCodeDraft.trim();
-      const updated = await timesheetApi.checkConfirmTimeSheet(
-        detail.id,
-        nextCode !== savedCode ? nextCode : undefined
-      );
+      const updated = await timesheetApi.checkConfirmTimeSheet(detail.id, {
+        ...(nextCode !== savedCode ? { budget_code: nextCode } : {}),
+        checked_date: checkedDateDraft,
+        ...(approvedDateDraft ? { approved_date: approvedDateDraft } : {}),
+      });
       setDetail(updated);
       setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
+      setCheckedDateDraft(updated.checked_date ?? '');
+      setApprovedDateDraft(updated.approved_date ?? '');
       onUpdated(updated);
       setToast(
         `DW Time Sheet ${updated.sheet_no} marked as Checked with your signature. You can now Forward to Next or Download PDF.`
@@ -141,6 +188,10 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
   };
 
   const handleApprove = async () => {
+    if (!approvedDateDraft) {
+      setError('Please select Approved by Date before confirming.');
+      return;
+    }
     setBusy(true);
     setError('');
     setToast('');
@@ -149,10 +200,12 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
       const updated = await timesheetApi.approveTimeSheet(
         detail.id,
         '',
-        nextCode !== savedCode ? nextCode : undefined
+        nextCode !== savedCode ? nextCode : undefined,
+        approvedDateDraft
       );
       setDetail(updated);
       setBudgetCodeDraft(updated.budget_code ?? updated.claimant_snapshot?.budget_code ?? '');
+      setApprovedDateDraft(updated.approved_date ?? '');
       onUpdated(updated);
       setToast(`Approved ${updated.sheet_no}! Final PDF now includes Checked and Approved signatures.`);
       await onQueueChanged();
@@ -329,6 +382,61 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
               <span className="text-[11px] text-[#64748B]">
                 Saved code:{' '}
                 <strong className="text-[#0F172A] tabular-nums">{savedCode || '-'}</strong>
+              </span>
+            </div>
+          )}
+
+          {canEditBudgetCode && (
+            <div className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+                {mode === 'Checked' && (
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="ts-checked-date"
+                      className="text-xs font-semibold text-[#0F172A] shrink-0"
+                    >
+                      Checked by Date: <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      id="ts-checked-date"
+                      type="date"
+                      value={checkedDateDraft}
+                      onChange={(e) => setCheckedDateDraft(e.target.value)}
+                      disabled={busy || savingDates}
+                      className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-base md:text-xs text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none disabled:bg-slate-50"
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="ts-approved-date"
+                    className="text-xs font-semibold text-[#0F172A] shrink-0"
+                  >
+                    Approved by Date:{mode === 'Approved' && <span className="text-red-600"> *</span>}
+                  </label>
+                  <input
+                    id="ts-approved-date"
+                    type="date"
+                    value={approvedDateDraft}
+                    onChange={(e) => setApprovedDateDraft(e.target.value)}
+                    disabled={busy || savingDates}
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-base md:text-xs text-[#0F172A] tabular-nums focus:border-[#2563EB] focus:outline-none disabled:bg-slate-50"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy || savingDates || !datesDirty}
+                  onClick={handleSaveDates}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#EFF6FF] hover:bg-blue-100 px-3 py-1.5 text-xs font-semibold text-[#2563EB] disabled:opacity-50 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{savingDates ? 'Saving...' : 'Save Dates'}</span>
+                </button>
+              </div>
+              <span className="text-[11px] text-[#64748B]">
+                Select dates manually (not defaulted to today)
               </span>
             </div>
           )}

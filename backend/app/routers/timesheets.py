@@ -16,6 +16,7 @@ from app.models.timesheet import (
     TimeSheetBudgetCodeUpdateRequest,
     TimeSheetCheckConfirmRequest,
     TimeSheetCreate,
+    TimeSheetDatesUpdateRequest,
     TimeSheetRejectRequest,
     TimeSheetResponse,
     TimeSheetUpdate,
@@ -77,6 +78,29 @@ def _normalize_entries(entries: List[Any]) -> List[Dict[str, Any]]:
     return cleaned_list
 
 
+def _parse_selected_date(date_str: Optional[str]) -> Optional[datetime]:
+    cleaned = (date_str or "").strip()
+    if not cleaned:
+        return None
+    date_part = cleaned[:10]
+    try:
+        return datetime.strptime(date_part, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid date format. Expected YYYY-MM-DD.",
+        ) from exc
+
+
+def _date_iso_from_value(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d")
+    s = str(value).strip()
+    return s[:10] if len(s) >= 10 else None
+
+
 def _serialize_timesheet(doc: Dict[str, Any]) -> Dict[str, Any]:
     snap = dict(doc.get("claimant_snapshot", {}) or {})
     budget_code = _resolve_budget_code(doc)
@@ -87,6 +111,14 @@ def _serialize_timesheet(doc: Dict[str, Any]) -> Dict[str, Any]:
     year_short = doc.get("year_short") or str(year_num)[-2:]
     period_label = doc.get("period_label") or f"{month_label[:3]} {year_num}"
     entries = doc.get("entries", [])
+    checked_rec = doc.get("checked_record")
+    approved_rec = doc.get("approved_record")
+    checked_date = doc.get("planned_checked_date") or _date_iso_from_value(
+        (checked_rec or {}).get("acted_at")
+    )
+    approved_date = doc.get("planned_approved_date") or _date_iso_from_value(
+        (approved_rec or {}).get("acted_at")
+    )
     return {
         "id": str(doc["_id"]),
         "sheet_no": doc["sheet_no"],
@@ -106,8 +138,10 @@ def _serialize_timesheet(doc: Dict[str, Any]) -> Dict[str, Any]:
         "notes": doc.get("notes", ""),
         "status": doc["status"],
         "rejection": doc.get("rejection"),
-        "checked_record": doc.get("checked_record"),
-        "approved_record": doc.get("approved_record"),
+        "checked_record": checked_rec,
+        "approved_record": approved_rec,
+        "checked_date": checked_date,
+        "approved_date": approved_date,
         "history": doc.get("history", []),
         "pdf_metadata": doc.get("pdf_metadata", {}),
         "created_at": doc["created_at"],
@@ -548,6 +582,8 @@ async def submit_timesheet(
                 "rejection": None,
                 "checked_record": None,
                 "approved_record": None,
+                "planned_checked_date": None,
+                "planned_approved_date": None,
                 "submitted_at": now,
                 "updated_at": now,
             },
@@ -610,6 +646,48 @@ async def update_timesheet_budget_code(
     return _serialize_timesheet(updated)
 
 
+@router.patch("/{sheet_id}/dates", response_model=TimeSheetResponse)
+async def update_timesheet_dates(
+    sheet_id: str,
+    payload: TimeSheetDatesUpdateRequest,
+    current_user=Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    doc = await _get_timesheet_or_404(db, sheet_id)
+    current_status = doc["status"]
+
+    if current_status in ("In Review", "Checked"):
+        assert_user_has_mode(current_user, "Checked")
+    elif current_status in ("Pending Approval", "Approved"):
+        assert_user_has_mode(current_user, "Approved")
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Dates can only be updated during Checked/Approved review (current status: '{current_status}').",
+        )
+
+    now = datetime.now(timezone.utc)
+    set_fields: Dict[str, Any] = {"updated_at": now}
+
+    if current_status in ("In Review", "Checked") and "checked_date" in payload.model_fields_set:
+        parsed_chk = _parse_selected_date(payload.checked_date)
+        chk_iso = parsed_chk.strftime("%Y-%m-%d") if parsed_chk else None
+        set_fields["planned_checked_date"] = chk_iso
+        if doc.get("checked_record") and parsed_chk is not None:
+            set_fields["checked_record.acted_at"] = parsed_chk
+
+    if "approved_date" in payload.model_fields_set:
+        parsed_app = _parse_selected_date(payload.approved_date)
+        app_iso = parsed_app.strftime("%Y-%m-%d") if parsed_app else None
+        set_fields["planned_approved_date"] = app_iso
+        if doc.get("approved_record") and parsed_app is not None:
+            set_fields["approved_record.acted_at"] = parsed_app
+
+    await db.timesheets.update_one({"_id": doc["_id"]}, {"$set": set_fields})
+    updated = await db.timesheets.find_one({"_id": doc["_id"]})
+    return _serialize_timesheet(updated)
+
+
 @router.post("/{sheet_id}/check-confirm", response_model=TimeSheetResponse)
 async def check_confirm_timesheet(
     sheet_id: str,
@@ -627,6 +705,15 @@ async def check_confirm_timesheet(
         )
 
     now = datetime.now(timezone.utc)
+    selected_checked_dt = _parse_selected_date(
+        payload.checked_date if payload and payload.checked_date else doc.get("planned_checked_date")
+    )
+    if selected_checked_dt is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please select Checked by Date before confirming.",
+        )
+
     snap = _snapshot_from_user(current_user)
     checked_record = {
         "user_id": str(current_user["_id"]),
@@ -634,7 +721,7 @@ async def check_confirm_timesheet(
         "designation": snap["designation"],
         "employee_id": snap["employee_id"],
         "signature_data": snap["signature_data"],
-        "acted_at": now,
+        "acted_at": selected_checked_dt,
         "forwarded_at": None,
         "remarks": "Verified in Checked mode",
     }
@@ -652,8 +739,12 @@ async def check_confirm_timesheet(
     set_fields: Dict[str, Any] = {
         "status": "Checked",
         "checked_record": checked_record,
+        "planned_checked_date": selected_checked_dt.strftime("%Y-%m-%d"),
         "updated_at": now,
     }
+    if payload and "approved_date" in payload.model_fields_set:
+        parsed_app = _parse_selected_date(payload.approved_date)
+        set_fields["planned_approved_date"] = parsed_app.strftime("%Y-%m-%d") if parsed_app else None
     if payload and payload.budget_code is not None:
         new_code = payload.budget_code.strip()
         set_fields["budget_code"] = new_code
@@ -730,6 +821,15 @@ async def approve_timesheet(
         )
 
     now = datetime.now(timezone.utc)
+    selected_approved_dt = _parse_selected_date(
+        payload.approved_date if payload and payload.approved_date else doc.get("planned_approved_date")
+    )
+    if selected_approved_dt is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please select Approved by Date before confirming.",
+        )
+
     snap = _snapshot_from_user(current_user)
     remarks = payload.remarks.strip() if payload and payload.remarks else ""
     approved_record = {
@@ -738,7 +838,7 @@ async def approve_timesheet(
         "designation": snap["designation"],
         "employee_id": snap["employee_id"],
         "signature_data": snap["signature_data"],
-        "acted_at": now,
+        "acted_at": selected_approved_dt,
         "forwarded_at": None,
         "remarks": remarks,
     }
@@ -756,6 +856,7 @@ async def approve_timesheet(
     set_fields: Dict[str, Any] = {
         "status": "Approved",
         "approved_record": approved_record,
+        "planned_approved_date": selected_approved_dt.strftime("%Y-%m-%d"),
         "updated_at": now,
     }
     if payload and payload.budget_code is not None:

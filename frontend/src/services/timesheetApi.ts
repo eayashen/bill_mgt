@@ -70,27 +70,45 @@ export const timesheetApi = {
       body: JSON.stringify({ budget_code }),
     }),
 
+  updateTimeSheetDates: (
+    sheetId: string,
+    payload: { checked_date?: string; approved_date?: string }
+  ) =>
+    apiFetch<DWTimeSheet>(`/api/timesheets/${sheetId}/dates`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
   deleteDraft: (sheetId: string) =>
     apiFetch<void>(`/api/timesheets/${sheetId}`, { method: 'DELETE' }),
 
   submitTimeSheet: (sheetId: string) =>
     apiFetch<DWTimeSheet>(`/api/timesheets/${sheetId}/submit`, { method: 'POST' }),
 
-  checkConfirmTimeSheet: (sheetId: string, budget_code?: string) =>
+  checkConfirmTimeSheet: (
+    sheetId: string,
+    payload: { budget_code?: string; checked_date?: string; approved_date?: string }
+  ) =>
     apiFetch<DWTimeSheet>(`/api/timesheets/${sheetId}/check-confirm`, {
       method: 'POST',
-      ...(budget_code !== undefined ? { body: JSON.stringify({ budget_code }) } : {}),
+      body: JSON.stringify(payload),
     }),
 
   forwardTimeSheet: (sheetId: string) =>
     apiFetch<DWTimeSheet>(`/api/timesheets/${sheetId}/forward`, { method: 'POST' }),
 
-  approveTimeSheet: (sheetId: string, remarks = '', budget_code?: string) =>
+  approveTimeSheet: (
+    sheetId: string,
+    remarks = '',
+    budget_code?: string,
+    approved_date?: string
+  ) =>
     apiFetch<DWTimeSheet>(`/api/timesheets/${sheetId}/approve`, {
       method: 'POST',
       body: JSON.stringify({
         remarks,
         ...(budget_code !== undefined ? { budget_code } : {}),
+        ...(approved_date !== undefined ? { approved_date } : {}),
       }),
     }),
 

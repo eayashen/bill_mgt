@@ -78,11 +78,19 @@ class TimeSheetBudgetCodeUpdateRequest(BaseModel):
 
 class TimeSheetCheckConfirmRequest(BaseModel):
     budget_code: Optional[str] = Field(default=None, max_length=60)
+    checked_date: Optional[str] = Field(default=None, max_length=32)
+    approved_date: Optional[str] = Field(default=None, max_length=32)
+
+
+class TimeSheetDatesUpdateRequest(BaseModel):
+    checked_date: Optional[str] = Field(default=None, max_length=32)
+    approved_date: Optional[str] = Field(default=None, max_length=32)
 
 
 class TimeSheetApproveRequest(BaseModel):
     remarks: str = Field(default="", max_length=400)
     budget_code: Optional[str] = Field(default=None, max_length=60)
+    approved_date: Optional[str] = Field(default=None, max_length=32)
 
 
 class TimeSheetRejectRequest(BaseModel):
@@ -118,6 +126,8 @@ class TimeSheetResponse(BaseModel):
     rejection: Optional[RejectionRecord] = None
     checked_record: Optional[ApprovalRecord] = None
     approved_record: Optional[ApprovalRecord] = None
+    checked_date: Optional[str] = None
+    approved_date: Optional[str] = None
     history: List[BillHistoryEvent] = Field(default_factory=list)
     pdf_metadata: Dict[str, object] = Field(default_factory=dict)
     created_at: datetime

@@ -41,6 +41,8 @@ export interface DWTimeSheet {
   rejection?: RejectionRecord | null;
   checked_record?: ApprovalRecord | null;
   approved_record?: ApprovalRecord | null;
+  checked_date?: string | null;
+  approved_date?: string | null;
   history: BillHistoryEvent[];
   pdf_metadata?: {
     template_name?: string;
