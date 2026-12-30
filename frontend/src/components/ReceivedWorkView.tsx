@@ -147,12 +147,6 @@ function todayISO(): string {
   return formatLocalISO(new Date());
 }
 
-function nextDayISO(): string {
-  const next = new Date();
-  next.setDate(next.getDate() + 1);
-  return formatLocalISO(next);
-}
-
 function currentMonthLabel(): string {
   return new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' });
 }
@@ -206,7 +200,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   // Form state
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [billNo, setBillNo] = useState('');
-  const [submissionDate, setSubmissionDate] = useState(nextDayISO());
+  const [submissionDate, setSubmissionDate] = useState(todayISO());
   const [travelMonth, setTravelMonth] = useState(currentMonthLabel());
   const [notes, setNotes] = useState('');
   const [commentOpen, setCommentOpen] = useState(false);
@@ -218,7 +212,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   const [toast, setToast] = useState('');
   const editingBillIdRef = useRef<string | null>(null);
   const billNoRef = useRef<string>('');
-  const submissionDateRef = useRef<string>(nextDayISO());
+  const submissionDateRef = useRef<string>(todayISO());
   const customSubmissionDateRef = useRef<boolean>(false);
   const saveQueueRef = useRef<Promise<Bill | null>>(Promise.resolve(null));
   const [isMobile, setIsMobile] = useState(() =>
@@ -265,22 +259,22 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
 
   const liveWords = useMemo(() => amountToWords(liveTotal), [liveTotal]);
 
-  const refreshSubmissionDateToNextDay = (): string => {
+  const refreshSubmissionDateToToday = (): string => {
     customSubmissionDateRef.current = false;
-    const nextDate = nextDayISO();
-    submissionDateRef.current = nextDate;
-    setSubmissionDate(nextDate);
-    return nextDate;
+    const currentDate = todayISO();
+    submissionDateRef.current = currentDate;
+    setSubmissionDate(currentDate);
+    return currentDate;
   };
 
   const syncSubmissionDateIfAuto = (): string => {
     if (customSubmissionDateRef.current) {
       return submissionDateRef.current;
     }
-    const nextDate = nextDayISO();
-    submissionDateRef.current = nextDate;
-    setSubmissionDate(nextDate);
-    return nextDate;
+    const currentDate = todayISO();
+    submissionDateRef.current = currentDate;
+    setSubmissionDate(currentDate);
+    return currentDate;
   };
 
   const resolveSubmissionDateForSave = (): string =>
@@ -294,7 +288,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     billNoRef.current = '';
     setEditingBillId(null);
     setSelectedBill(null);
-    refreshSubmissionDateToNextDay();
+    refreshSubmissionDateToToday();
     setTravelMonth(currentMonthLabel());
     setNotes('');
     setCommentOpen(false);
@@ -320,7 +314,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     setEditingBillId(bill.id);
     setSelectedBill(bill);
     setBillNo(bill.bill_no);
-    refreshSubmissionDateToNextDay();
+    refreshSubmissionDateToToday();
     setTravelMonth(bill.travel_month);
     setNotes(bill.notes || '');
     setCommentOpen(Boolean((bill.notes || '').trim()));
