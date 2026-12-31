@@ -428,7 +428,7 @@ def _render_overlay_page(
             name_x=253.5,
             desig_x=249.0,
             date_x=220.5,
-            col_right=347.0,
+            col_right=357.0,
             name_id=chk_name,
             employee_id=chk_employee_id,
             desig=checked_rec.get("designation", ""),
