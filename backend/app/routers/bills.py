@@ -303,6 +303,45 @@ async def list_bills(
     return [_serialize_bill(d) for d in docs]
 
 
+_TRAVEL_DATE_FORMATS = ("%Y-%m-%d", "%d-%m-%Y", "%d-%m-%y", "%Y/%m/%d", "%d/%m/%Y")
+
+
+def _parse_travel_date(raw_date: str) -> Optional[datetime]:
+    cleaned = (raw_date or "").strip()[:10]
+    for fmt in _TRAVEL_DATE_FORMATS:
+        try:
+            return datetime.strptime(cleaned, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _validate_chronological_travel_dates(items: List[Dict[str, Any]]) -> None:
+    prev_dt: Optional[datetime] = None
+    prev_label = ""
+    prev_idx = 0
+    for idx, item in enumerate(items, start=1):
+        raw = str(item.get("date", "")).strip()
+        dt = _parse_travel_date(raw)
+        if dt is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Row {idx} has an invalid Travel Date ('{raw}').",
+            )
+        label = dt.strftime("%d-%m-%Y")
+        if prev_dt is not None and dt < prev_dt:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Travel dates must be in chronological order: "
+                    f"Row {idx} ({label}) cannot be earlier than Row {prev_idx} ({prev_label})."
+                ),
+            )
+        prev_dt = dt
+        prev_label = label
+        prev_idx = idx
+
+
 @router.post("", response_model=BillResponse, status_code=status.HTTP_201_CREATED)
 async def create_bill(
     payload: BillCreate,
@@ -313,6 +352,8 @@ async def create_bill(
     now = datetime.now(timezone.utc)
     bill_no = (payload.bill_no or "").strip() or await _generate_next_bill_no(db)
     items = _normalize_items(payload.items)
+    if payload.validate_dates:
+        _validate_chronological_travel_dates(items)
     total = round(sum(i["amount"] for i in items), 2)
     words = amount_to_words(total, settings.CURRENCY_NAME, settings.CURRENCY_SUBUNIT)
     user_id = str(current_user["_id"])
@@ -402,6 +443,8 @@ async def update_bill(
 
     now = datetime.now(timezone.utc)
     items = _normalize_items(payload.items)
+    if payload.validate_dates:
+        _validate_chronological_travel_dates(items)
     total = round(sum(i["amount"] for i in items), 2)
     words = amount_to_words(total, settings.CURRENCY_NAME, settings.CURRENCY_SUBUNIT)
     snap = _snapshot_from_user(current_user)
@@ -487,6 +530,7 @@ async def submit_bill(
         )
     if not doc.get("items"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bill must include at least one travel item.")
+    _validate_chronological_travel_dates(doc.get("items", []))
 
     snap = _snapshot_from_user(current_user)
     if not snap["employee_name"].strip():

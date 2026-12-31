@@ -45,6 +45,7 @@ class BillCreate(BaseModel):
     budget_code: Optional[str] = Field(default=None, max_length=60)
     items: List[BillItemInput] = Field(..., min_length=1)
     notes: str = Field(default="", max_length=500)
+    validate_dates: bool = Field(default=True)
 
 
 class BillUpdate(BaseModel):
@@ -54,6 +55,7 @@ class BillUpdate(BaseModel):
     budget_code: Optional[str] = Field(default=None, max_length=60)
     items: List[BillItemInput] = Field(..., min_length=1)
     notes: str = Field(default="", max_length=500)
+    validate_dates: bool = Field(default=True)
 
 
 class BudgetCodeUpdateRequest(BaseModel):

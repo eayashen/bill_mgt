@@ -221,6 +221,7 @@ export const api = {
     budget_code?: string;
     items: BillItem[];
     notes: string;
+    validate_dates?: boolean;
   }) =>
     apiFetch<Bill>('/api/bills', {
       method: 'POST',
@@ -236,6 +237,7 @@ export const api = {
       budget_code?: string;
       items: BillItem[];
       notes: string;
+      validate_dates?: boolean;
     }
   ) =>
     apiFetch<Bill>(`/api/bills/${billId}`, {

@@ -20,6 +20,10 @@ import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
 import { InfiniteScrollFooter } from './InfiniteScrollFooter';
 import { PdfActionButtons } from './PdfActionButtons';
 import { StatusPill } from './StatusPill';
+import {
+  TicketTransportHighlightList,
+  getTicketTransportRows,
+} from './TicketTransportHighlight';
 
 const TRANSPORT_MODES: TransportMode[] = [
   'Auto',
@@ -258,6 +262,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
   );
 
   const liveWords = useMemo(() => amountToWords(liveTotal), [liveTotal]);
+  const ticketTransportRows = useMemo(() => getTicketTransportRows(items), [items]);
 
   const refreshSubmissionDateToToday = (): string => {
     customSubmissionDateRef.current = false;
@@ -349,11 +354,12 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
         travelMonth: string;
         notes: string;
       },
-      options: { background?: boolean } = {}
+      options: { background?: boolean; validateDates?: boolean } = {}
     ): Promise<Bill | null> => {
       const runSave = async (): Promise<Bill | null> => {
         const activeBillId = editingBillIdRef.current;
         const resolvedBillNo = metadata.billNo.trim() || billNoRef.current.trim();
+        const validateDates = options.validateDates ?? true;
         let saved: Bill;
         if (activeBillId) {
           saved = await api.updateBill(activeBillId, {
@@ -362,6 +368,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
             travel_month: metadata.travelMonth.trim(),
             items: validItems,
             notes: metadata.notes.trim(),
+            validate_dates: validateDates,
           });
         } else {
           saved = await api.createBill({
@@ -370,6 +377,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
             travel_month: metadata.travelMonth.trim(),
             items: validItems,
             notes: metadata.notes.trim(),
+            validate_dates: validateDates,
           });
         }
         editingBillIdRef.current = saved.id;
@@ -407,7 +415,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
         travelMonth,
         notes: notesOverride ?? notes,
       },
-      { background: true }
+      { background: true, validateDates: false }
     )
       .then((saved) => {
         if (saved) {
@@ -1067,19 +1075,29 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-xs space-y-3">
+          <div
+            className={`border rounded-xl p-4 shadow-xs space-y-3 transition-colors ${ticketTransportRows.length > 0
+              ? 'border-amber-300 bg-amber-50/30'
+              : 'border-[#E2E8F0] bg-white'
+              }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 aria-expanded={commentOpen}
                 onClick={() => setCommentOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${commentOpen || notes.trim()
-                    ? 'border-[#93C5FD] bg-[#EFF6FF] text-[#2563EB] hover:bg-blue-100'
-                    : 'border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50'
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${commentOpen || notes.trim() || ticketTransportRows.length > 0
+                  ? 'border-[#93C5FD] bg-[#EFF6FF] text-[#2563EB] hover:bg-blue-100'
+                  : 'border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50'
                   }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Comment</span>
+                {ticketTransportRows.length > 0 && (
+                  <span className="ml-0.5 rounded-full bg-amber-100 border border-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 tabular-nums">
+                    {ticketTransportRows.length}
+                  </span>
+                )}
               </button>
 
               {!commentOpen && notes.trim() && (
@@ -1090,14 +1108,10 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
               )}
             </div>
 
+            <TicketTransportHighlightList items={items} />
+
             {commentOpen && (
               <div className="space-y-2 pt-1">
-                <label
-                  htmlFor="bill-comment"
-                  className="block text-xs font-medium text-[#0F172A]"
-                >
-                  Comment / Information for Checker
-                </label>
                 <textarea
                   id="bill-comment"
                   rows={3}
@@ -1106,7 +1120,7 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                     syncSubmissionDateIfAuto();
                     setNotes(e.target.value);
                   }}
-                  placeholder="Comment your bus ticket, other ticket, or any additional information..."
+                  placeholder="Comment any additional information..."
                   className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-base md:text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
                 />
                 <div className="flex items-center justify-end gap-2">
@@ -1136,6 +1150,15 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
               </div>
             )}
           </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {error}
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3">
             <button

@@ -29,6 +29,10 @@ import {
 } from './QueueTypeFilter';
 import { RejectModal } from './RejectModal';
 import { StatusPill } from './StatusPill';
+import {
+  TicketTransportHighlightList,
+  getTicketTransportRows,
+} from './TicketTransportHighlight';
 import { TimeSheetReviewModal } from './timesheet/TimeSheetReviewModal';
 
 interface CheckedWorkViewProps {
@@ -490,13 +494,18 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
               onToast={setToast}
             />
 
-            {selectedBill.notes?.trim() && (
-              <div className="pt-3 border-t border-[#E2E8F0] flex items-start gap-2 text-xs text-[#334155]">
-                <MessageSquare className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <span className="font-semibold text-[#0F172A]">Claimant Comment: </span>
-                  <span className="whitespace-pre-wrap">{selectedBill.notes.trim()}</span>
-                </div>
+            {(selectedBill.notes?.trim() || getTicketTransportRows(selectedBill.items).length > 0) && (
+              <div className="pt-3 border-t border-[#E2E8F0] space-y-2.5">
+                {selectedBill.notes?.trim() && (
+                  <div className="flex items-start gap-2 text-xs text-[#334155]">
+                    <MessageSquare className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <span className="font-semibold text-[#0F172A]">Claimant Comment: </span>
+                      <span className="whitespace-pre-wrap">{selectedBill.notes.trim()}</span>
+                    </div>
+                  </div>
+                )}
+                <TicketTransportHighlightList items={selectedBill.items} />
               </div>
             )}
           </div>
