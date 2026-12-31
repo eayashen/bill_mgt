@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowLeft,
   CalendarCheck2,
-  Download,
   Edit3,
   Eye,
   Plus,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { TimeSheetCalendar, normalizeEntries } from '../components/timesheet/TimeSheetCalendar';
 import { TimeSheetPdfPreview } from '../components/timesheet/TimeSheetPdfPreview';
+import { PdfActionButtons } from '../components/PdfActionButtons';
 import { StatusPill } from '../components/StatusPill';
 import { useAuth } from '../context/AuthContext';
 import { timesheetApi } from '../services/timesheetApi';
@@ -249,6 +249,19 @@ export const DWTimeSheetPage: React.FC<DWTimeSheetPageProps> = ({
       await timesheetApi.downloadTimeSheetPdf(selectedSheet.id, selectedSheet.sheet_no);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to download PDF.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    if (!selectedSheet) return;
+    setBusy(true);
+    setError('');
+    try {
+      await timesheetApi.printTimeSheetPdf(selectedSheet.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to print PDF.');
     } finally {
       setBusy(false);
     }
@@ -743,15 +756,11 @@ export const DWTimeSheetPage: React.FC<DWTimeSheetPageProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
+              <PdfActionButtons
                 disabled={busy}
-                onClick={handleDownloadPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB] bg-white hover:bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] disabled:opacity-60 cursor-pointer"
-              >
-                <Download className="w-4 h-4" aria-hidden="true" />
-                <span>Download PDF</span>
-              </button>
+                onDownload={handleDownloadPdf}
+                onPrint={handlePrintPdf}
+              />
 
               {canEditStatus(selectedSheet.status) && (
                 <button

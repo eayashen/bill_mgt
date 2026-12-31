@@ -1,4 +1,4 @@
-import { apiFetch, apiUrl, getStoredToken } from '../lib/api';
+import { apiFetch, downloadPdfFromPath, printPdfFromPath } from '../lib/api';
 import type { AllowedMode } from '../types';
 import type {
   DWTimeSheet,
@@ -118,22 +118,16 @@ export const timesheetApi = {
       body: JSON.stringify({ comment }),
     }),
 
-  downloadTimeSheetPdf: async (sheetId: string, sheetNo: string): Promise<void> => {
-    const token = getStoredToken();
-    const res = await fetch(apiUrl(`/api/timesheets/${sheetId}/pdf?disposition=attachment`), {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) {
-      throw new Error(`Failed to download PDF (${res.status}).`);
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${sheetNo.replace(/\//g, '-')}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  },
+  downloadTimeSheetPdf: (sheetId: string, sheetNo: string): Promise<void> =>
+    downloadPdfFromPath(
+      `/api/timesheets/${sheetId}/pdf?disposition=attachment`,
+      `${sheetNo.replace(/\//g, '-')}.pdf`,
+      'Failed to download PDF'
+    ),
+
+  printTimeSheetPdf: (sheetId: string): Promise<void> =>
+    printPdfFromPath(
+      `/api/timesheets/${sheetId}/pdf?disposition=inline`,
+      'Failed to print PDF'
+    ),
 };

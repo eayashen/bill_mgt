@@ -3,7 +3,6 @@ import {
   ArrowRightCircle,
   BadgeCheck,
   CheckCircle2,
-  Download,
   MessageSquare,
   Save,
   X,
@@ -11,6 +10,7 @@ import {
 } from 'lucide-react';
 import { timesheetApi } from '../../services/timesheetApi';
 import type { DWTimeSheet } from '../../types/timesheet';
+import { PdfActionButtons } from '../PdfActionButtons';
 import { RejectModal } from '../RejectModal';
 import { StatusPill } from '../StatusPill';
 import { TimeSheetPdfPreview } from './TimeSheetPdfPreview';
@@ -22,6 +22,14 @@ interface TimeSheetReviewModalProps {
   onClose: () => void;
   onUpdated: (updated: DWTimeSheet) => void;
   onQueueChanged: () => Promise<void> | void;
+}
+
+function todayLocalISO(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /** Review and approval modal for DW Time Sheets (HR FORM 9B) in Checked and Approved modes. */
@@ -48,9 +56,10 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
     setDetail(timesheet);
     setError('');
     setToast('');
+    const today = todayLocalISO();
     const initialCode = timesheet?.budget_code ?? timesheet?.claimant_snapshot?.budget_code ?? '';
-    const initialCheckedDate = timesheet?.checked_date ?? '';
-    const initialApprovedDate = timesheet?.approved_date ?? '';
+    const initialCheckedDate = timesheet?.checked_date || today;
+    const initialApprovedDate = timesheet?.approved_date || today;
     setBudgetCodeDraft(initialCode);
     setCheckedDateDraft(initialCheckedDate);
     setApprovedDateDraft(initialApprovedDate);
@@ -68,10 +77,10 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
             : curr
         );
         setCheckedDateDraft((curr) =>
-          curr === initialCheckedDate ? (full.checked_date ?? '') : curr
+          curr === initialCheckedDate ? (full.checked_date || today) : curr
         );
         setApprovedDateDraft((curr) =>
-          curr === initialApprovedDate ? (full.approved_date ?? '') : curr
+          curr === initialApprovedDate ? (full.approved_date || today) : curr
         );
       })
       .catch(() => {
@@ -246,6 +255,18 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
     }
   };
 
+  const handlePrintPdf = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await timesheetApi.printTimeSheetPdf(detail.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to print PDF.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/55 p-3 sm:p-6"
@@ -270,15 +291,11 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <PdfActionButtons
                 disabled={busy}
-                onClick={handleDownloadPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB] bg-white hover:bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-[#2563EB] disabled:opacity-60 cursor-pointer"
-              >
-                <Download className="w-4 h-4" aria-hidden="true" />
-                <span>Download PDF</span>
-              </button>
+                onDownload={handleDownloadPdf}
+                onPrint={handlePrintPdf}
+              />
 
               {mode === 'Checked' &&
                 (detail.status === 'In Review' || detail.status === 'Checked') && (
@@ -436,7 +453,7 @@ export const TimeSheetReviewModal: React.FC<TimeSheetReviewModalProps> = ({
                 </button>
               </div>
               <span className="text-[11px] text-[#64748B]">
-                Select dates manually (not defaulted to today)
+                Defaults to today; change if needed
               </span>
             </div>
           )}

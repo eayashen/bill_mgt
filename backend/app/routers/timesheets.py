@@ -705,14 +705,12 @@ async def check_confirm_timesheet(
         )
 
     now = datetime.now(timezone.utc)
-    selected_checked_dt = _parse_selected_date(
-        payload.checked_date if payload and payload.checked_date else doc.get("planned_checked_date")
-    )
-    if selected_checked_dt is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please select Checked by Date before confirming.",
+    selected_checked_dt = (
+        _parse_selected_date(
+            payload.checked_date if payload and payload.checked_date else doc.get("planned_checked_date")
         )
+        or now
+    )
 
     snap = _snapshot_from_user(current_user)
     checked_record = {
@@ -821,14 +819,12 @@ async def approve_timesheet(
         )
 
     now = datetime.now(timezone.utc)
-    selected_approved_dt = _parse_selected_date(
-        payload.approved_date if payload and payload.approved_date else doc.get("planned_approved_date")
-    )
-    if selected_approved_dt is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please select Approved by Date before confirming.",
+    selected_approved_dt = (
+        _parse_selected_date(
+            payload.approved_date if payload and payload.approved_date else doc.get("planned_approved_date")
         )
+        or now
+    )
 
     snap = _snapshot_from_user(current_user)
     remarks = payload.remarks.strip() if payload and payload.remarks else ""

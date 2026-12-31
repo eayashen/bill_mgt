@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRightCircle,
   CheckCircle2,
-  Download,
   Eye,
   MessageSquare,
   XCircle,
@@ -22,6 +21,7 @@ import {
 } from './ClaimantSortHeader';
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
 import { InfiniteScrollFooter } from './InfiniteScrollFooter';
+import { PdfActionButtons } from './PdfActionButtons';
 import { RejectModal } from './RejectModal';
 import { StatusPill } from './StatusPill';
 import { TimeSheetReviewModal } from './timesheet/TimeSheetReviewModal';
@@ -164,6 +164,19 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
       await api.downloadBillPdf(selectedBill.id, selectedBill.bill_no);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to download PDF.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    if (!selectedBill) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.printBillPdf(selectedBill.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to print PDF.');
     } finally {
       setBusy(false);
     }
@@ -412,15 +425,11 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
 
                 {selectedBill.status === 'Checked' && (
                   <>
-                    <button
-                      type="button"
+                    <PdfActionButtons
                       disabled={busy}
-                      onClick={handleDownloadPdf}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB] bg-white hover:bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] disabled:opacity-60 cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" aria-hidden="true" />
-                      <span>Download PDF</span>
-                    </button>
+                      onDownload={handleDownloadPdf}
+                      onPrint={handlePrintPdf}
+                    />
                     <button
                       type="button"
                       disabled={busy}
@@ -434,15 +443,12 @@ export const CheckedWorkView: React.FC<CheckedWorkViewProps> = ({ onInspectTempl
                 )}
 
                 {selectedBill.status !== 'Checked' && (
-                  <button
-                    type="button"
+                  <PdfActionButtons
                     disabled={busy}
-                    onClick={handleDownloadPdf}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0F172A] disabled:opacity-60 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>Download PDF</span>
-                  </button>
+                    variant="neutral"
+                    onDownload={handleDownloadPdf}
+                    onPrint={handlePrintPdf}
+                  />
                 )}
               </div>
             </div>

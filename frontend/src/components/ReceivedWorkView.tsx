@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowLeft,
   CalendarCheck2,
-  Download,
   Edit3,
   Eye,
   FilePlus2,
@@ -19,6 +18,7 @@ import { amountToWords } from '../lib/amountToWords';
 import type { Bill, BillItem, BillStatus, TransportMode } from '../types';
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
 import { InfiniteScrollFooter } from './InfiniteScrollFooter';
+import { PdfActionButtons } from './PdfActionButtons';
 import { StatusPill } from './StatusPill';
 
 const TRANSPORT_MODES: TransportMode[] = [
@@ -616,6 +616,19 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
     }
   };
 
+  const handlePrintPdf = async () => {
+    if (!selectedBill) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.printBillPdf(selectedBill.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to print PDF.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleDeleteDraft = async (bill: Bill) => {
     setBusy(true);
     setError('');
@@ -1175,15 +1188,11 @@ export const ReceivedWorkView: React.FC<ReceivedWorkViewProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
+              <PdfActionButtons
                 disabled={busy}
-                onClick={handleDownloadPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2563EB] bg-white hover:bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#2563EB] disabled:opacity-60 cursor-pointer"
-              >
-                <Download className="w-4 h-4" aria-hidden="true" />
-                <span>Download PDF</span>
-              </button>
+                onDownload={handleDownloadPdf}
+                onPrint={handlePrintPdf}
+              />
 
               {canEditStatus(selectedBill.status) && (
                 <button

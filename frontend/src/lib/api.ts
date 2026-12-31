@@ -56,6 +56,62 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   return res.json() as Promise<T>;
 }
 
+export async function fetchPdfBlob(path: string, errorMessage = 'Failed to load PDF.'): Promise<Blob> {
+  const token = getStoredToken();
+  const res = await fetch(apiUrl(path), {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error(`${errorMessage} (${res.status})`);
+  }
+  return res.blob();
+}
+
+export async function downloadPdfFromPath(path: string, filename: string, errorMessage?: string): Promise<void> {
+  const blob = await fetchPdfBlob(path, errorMessage);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function printPdfFromPath(path: string, errorMessage?: string): Promise<void> {
+  const blob = await fetchPdfBlob(path, errorMessage);
+  const url = URL.createObjectURL(blob);
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+
+  const cleanup = () => {
+    iframe.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  iframe.onload = () => {
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+      window.setTimeout(cleanup, 60_000);
+    }, 150);
+  };
+
+  iframe.src = url;
+  document.body.appendChild(iframe);
+}
+
 export const api = {
   login: (identifier: string, password: string) =>
     apiFetch<{ access_token: string; token_type: string; user: User }>('/api/auth/login', {
@@ -225,22 +281,16 @@ export const api = {
 
   getTemplateSchema: () => apiFetch<TemplateSchema>('/api/templates/conveyance/schema'),
 
-  downloadBillPdf: async (billId: string, billNo: string) => {
-    const token = getStoredToken();
-    const res = await fetch(apiUrl(`/api/bills/${billId}/pdf?disposition=attachment`), {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) {
-      throw new Error('Failed to generate PDF voucher.');
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${billNo.replace(/\//g, '-')}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  },
+  downloadBillPdf: (billId: string, billNo: string) =>
+    downloadPdfFromPath(
+      `/api/bills/${billId}/pdf?disposition=attachment`,
+      `${billNo.replace(/\//g, '-')}.pdf`,
+      'Failed to generate PDF voucher'
+    ),
+
+  printBillPdf: (billId: string) =>
+    printPdfFromPath(
+      `/api/bills/${billId}/pdf?disposition=inline`,
+      'Failed to load PDF voucher for printing'
+    ),
 };
