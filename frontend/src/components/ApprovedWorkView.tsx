@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowLeft, BadgeCheck, Eye, XCircle } from 'lucide-react';
 import { usePaginatedBills } from '../hooks/usePaginatedBills';
 import { useReviewerTimeSheets } from '../hooks/useReviewerTimeSheets';
@@ -15,6 +15,11 @@ import {
 import { ConveyanceVoucherPreview } from './ConveyanceVoucherPreview';
 import { InfiniteScrollFooter } from './InfiniteScrollFooter';
 import { PdfActionButtons } from './PdfActionButtons';
+import {
+  QueueTypeFilter,
+  buildQueueEntries,
+  type QueueTypeFilterValue,
+} from './QueueTypeFilter';
 import { RejectModal } from './RejectModal';
 import { StatusPill } from './StatusPill';
 import { TimeSheetReviewModal } from './timesheet/TimeSheetReviewModal';
@@ -25,6 +30,7 @@ interface ApprovedWorkViewProps {
 
 export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTemplate }) => {
   const [filter, setFilter] = useState<'queue' | 'Approved' | 'all'>('queue');
+  const [typeFilter, setTypeFilter] = useState<QueueTypeFilterValue>('cb');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortState, setSortState] = useState<BillSortState | null>(null);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
@@ -63,6 +69,14 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
     sortState,
     onError: setError,
   });
+
+  const queueEntries = useMemo(
+    () => buildQueueEntries(bills, timesheets, typeFilter, sortState),
+    [bills, timesheets, typeFilter, sortState]
+  );
+
+  const isQueueLoading =
+    typeFilter === 'cb' ? loading : typeFilter === 'dw' ? loadingTimeSheets : loading && loadingTimeSheets;
 
   const openBillDetail = async (bill: Bill) => {
     setError('');
@@ -241,16 +255,19 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
                 All History
               </button>
             </div>
-            <BillSearchInput value={searchQuery} onChange={setSearchQuery} />
+            <div className="flex flex-wrap items-center gap-2">
+              <QueueTypeFilter value={typeFilter} onChange={setTypeFilter} />
+              <BillSearchInput value={searchQuery} onChange={setSearchQuery} />
+            </div>
           </div>
 
-          {loading && loadingTimeSheets ? (
+          {isQueueLoading ? (
             <div className="p-8 text-center text-sm text-[#64748B]">Loading approval queue...</div>
-          ) : bills.length === 0 && timesheets.length === 0 ? (
+          ) : queueEntries.length === 0 ? (
             <div className="p-10 text-center text-sm text-[#64748B]">
               {searchQuery.trim()
-                ? `No bills match “${searchQuery.trim()}”.`
-                : 'No conveyance bills in this view.'}
+                ? `No records match “${searchQuery.trim()}”.`
+                : 'No records in this view.'}
             </div>
           ) : (
             <>
@@ -278,102 +295,111 @@ export const ApprovedWorkView: React.FC<ApprovedWorkViewProps> = ({ onInspectTem
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
-                    {timesheets.map((ts) => (
-                      <tr
-                        key={`ts-${ts.id}`}
-                        className="hover:bg-[#F8FAFC] cursor-pointer"
-                        onClick={() => setSelectedTimeSheet(ts)}
-                      >
-                        <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums">
-                          <div>{ts.sheet_no}</div>
-                          <span className="mt-0.5 inline-block rounded bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">
-                            DW Time Sheet
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-[#0F172A]">
-                            {ts.claimant_snapshot.employee_name}
-                          </div>
-                          <div className="text-xs text-[#64748B]">
-                            {ts.claimant_snapshot.designation || ts.claimant_snapshot.employee_id}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-[#475569]">
-                          {ts.month_label} {ts.year}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-[#475569]">
-                          {ts.checked_record?.employee_name || '-'}
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#0F766E]">
-                          {ts.total_working_days} Days
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusPill status={ts.status} />
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedTimeSheet(ts);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#2563EB] cursor-pointer"
+                    {queueEntries.map((entry) => {
+                      if (entry.kind === 'dw') {
+                        const ts = entry.timesheet;
+                        return (
+                          <tr
+                            key={`ts-${ts.id}`}
+                            className="hover:bg-[#F8FAFC] cursor-pointer"
+                            onClick={() => setSelectedTimeSheet(ts)}
                           >
-                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Review</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {bills.map((bill) => (
-                    <tr
-                      key={bill.id}
-                      className="hover:bg-[#F8FAFC] cursor-pointer"
-                      onClick={() => openBillDetail(bill)}
-                    >
-                      <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums">
-                        {bill.bill_no}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-[#0F172A]">
-                          {bill.claimant_snapshot.employee_name}
-                        </div>
-                        <div className="text-xs text-[#64748B]">
-                          {bill.claimant_snapshot.designation || bill.claimant_snapshot.employee_id}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-[#475569]">{bill.travel_month}</td>
-                      <td className="px-4 py-3 text-xs text-[#475569]">
-                        {bill.checked_record?.employee_name || '-'}
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                        {bill.total_amount.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusPill status={bill.status} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openBillDetail(bill);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#2563EB] cursor-pointer"
+                            <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums">
+                              <div>{ts.sheet_no}</div>
+                              <span className="mt-0.5 inline-block rounded bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">
+                                DW Time Sheet
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-medium text-[#0F172A]">
+                                {ts.claimant_snapshot.employee_name}
+                              </div>
+                              <div className="text-xs text-[#64748B]">
+                                {ts.claimant_snapshot.designation || ts.claimant_snapshot.employee_id}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-[#475569]">
+                              {ts.month_label} {ts.year}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-[#475569]">
+                              {ts.checked_record?.employee_name || '-'}
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold tabular-nums text-[#0F766E]">
+                              {ts.total_working_days} Days
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusPill status={ts.status} />
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedTimeSheet(ts);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#2563EB] cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Review</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      const bill = entry.bill;
+                      return (
+                        <tr
+                          key={bill.id}
+                          className="hover:bg-[#F8FAFC] cursor-pointer"
+                          onClick={() => openBillDetail(bill)}
                         >
-                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Review</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                          <td className="px-4 py-3 font-semibold text-[#0F172A] tabular-nums">
+                            {bill.bill_no}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-[#0F172A]">
+                              {bill.claimant_snapshot.employee_name}
+                            </div>
+                            <div className="text-xs text-[#64748B]">
+                              {bill.claimant_snapshot.designation || bill.claimant_snapshot.employee_id}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-[#475569]">{bill.travel_month}</td>
+                          <td className="px-4 py-3 text-xs text-[#475569]">
+                            {bill.checked_record?.employee_name || '-'}
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                            {bill.total_amount.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusPill status={bill.status} />
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openBillDetail(bill);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#2563EB] cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Review</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
-              <InfiniteScrollFooter sentinelRef={sentinelRef} loadingMore={loadingMore} />
+              {typeFilter !== 'dw' && (
+                <InfiniteScrollFooter sentinelRef={sentinelRef} loadingMore={loadingMore} />
+              )}
             </>
           )}
         </div>
